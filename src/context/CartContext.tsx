@@ -3,7 +3,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { parseCart, type CartItem } from '../lib/cartItem';
 import { shippingFee, shippingTier } from '../lib/shipping';
-import { useShopSettings } from './SettingsContext';
+import { usePromotions, useShopSettings } from './SettingsContext';
+import { bestPromotion, nextPromotion, type LivePromotion } from '../lib/promotions';
 
 export type { CartItem };
 
@@ -16,6 +17,11 @@ interface CartState {
   kg: number;
   tier: number;
   shipping: number;
+  /** Best automatic promotion for this cart (before any discount code), and the next one within reach. */
+  promo: LivePromotion | null;
+  promoDiscount: number;
+  nextPromo: { promo: LivePromotion; need: number } | null;
+  /** subtotal − promotion + shipping (a discount code is applied at checkout) */
   total: number;
   add: (item: Omit<CartItem, 'id' | 'qty'>, qty?: number) => void;
   setQty: (id: string, qty: number) => void;
@@ -38,6 +44,7 @@ const CartContext = createContext<CartState | null>(null);
 
 export function CartProvider({ children }: { children: ReactNode }) {
   const settings = useShopSettings();
+  const promotions = usePromotions();
   const [items, setItems] = useState<CartItem[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -90,14 +97,17 @@ export function CartProvider({ children }: { children: ReactNode }) {
     }
     kg = Math.round(kg * 10) / 10;
     const shipping = shippingFee(kg, settings.shipping);
+    const best = bestPromotion(promotions, subtotal);
     return {
-      items, loaded, count, subtotal, kg, tier: shippingTier(kg, settings.shipping), shipping, total: subtotal + shipping,
+      items, loaded, count, subtotal, kg, tier: shippingTier(kg, settings.shipping), shipping,
+      promo: best?.promo ?? null, promoDiscount: best?.discount ?? 0, nextPromo: count ? nextPromotion(promotions, subtotal) : null,
+      total: subtotal - (best?.discount ?? 0) + shipping,
       add, setQty, remove, clear,
       drawerOpen,
       openDrawer: () => setDrawerOpen(true),
       closeDrawer: () => setDrawerOpen(false),
     };
-  }, [items, loaded, drawerOpen, settings.shipping, add, setQty, remove, clear]);
+  }, [items, loaded, drawerOpen, settings.shipping, promotions, add, setQty, remove, clear]);
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
 }

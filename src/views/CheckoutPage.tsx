@@ -14,7 +14,10 @@ import { isThaiPhone, normalizePhone } from '../lib/phone';
 import { provinceOptions } from '../lib/provinces';
 import { loadCustomer, saveCustomer, type SavedCustomer } from '../lib/savedCustomer';
 import { checkDiscountCode, confirmCustomerChange, findReturningCustomer, placeOrder } from '../server/actions/shop';
-import { discountFor, discountLabel, type DiscountRule } from '../lib/discount';
+import { discountLabel, type DiscountRule } from '../lib/discount';
+import { splitDiscounts } from '../lib/promotions';
+import { usePromotions } from '../context/SettingsContext';
+import { PromoLines } from '../components/PromoLines';
 import './CheckoutPage.css';
 
 type Form = SavedCustomer & { note: string };
@@ -37,7 +40,7 @@ const validPhone = isThaiPhone;
 export function CheckoutPage() {
   const { lang, t } = useI18n();
   const c = t.checkout;
-  const { items, loaded, count, subtotal, kg, shipping, total, clear } = useCart();
+  const { items, loaded, count, subtotal, kg, shipping, clear } = useCart();
   const router = useRouter();
   const [form, setForm] = useState<Form>(EMPTY);
   const [remember, setRemember] = useState(true);
@@ -52,8 +55,11 @@ export function CheckoutPage() {
   const [rule, setRule] = useState<DiscountRule | null>(null);
   const [codeError, setCodeError] = useState('');
   const [checkingCode, setCheckingCode] = useState(false);
-  const discount = rule ? discountFor(rule, subtotal) : 0;
-  const due = total - discount;
+  const promotions = usePromotions();
+  // Automatic promotion + code, combined the same way the server does it.
+  const split = splitDiscounts(promotions, rule, subtotal);
+  const discount = split.codeDiscount;
+  const due = subtotal - split.promoDiscount - discount + shipping;
   const cartLines = () => items.map(({ slug, qty, size, color, magnets, custom }) => ({ slug, qty, size, color, magnets, custom }));
   const applyCode = async () => {
     if (!codeInput.trim() || checkingCode) return;
@@ -307,6 +313,7 @@ export function CheckoutPage() {
             </details>
             <div className="stack divider-top" style={css({ marginTop: 16, paddingTop: 14, '--gap': '8px', fontSize: 15 })}>
               <div className="sum-row"><span>{c.subtotal}</span><span>{baht(subtotal)}</span></div>
+              <PromoLines discount={split.promoDiscount} />
               {discount > 0 && rule && (
                 <div className="sum-row checkout-discount"><span>{c.discountRow(rule.code)}</span><span>−{baht(discount)}</span></div>
               )}
@@ -319,7 +326,7 @@ export function CheckoutPage() {
             <div className="checkout-code">
               {rule ? (
                 <p className="checkout-code__applied">
-                  <span>{discount > 0 ? c.codeApplied(rule.code, discountLabel(rule)) : c.codeBelowMin(baht(rule.minSubtotal))}</span>
+                  <span>{discount > 0 ? c.codeApplied(rule.code, discountLabel(rule)) : split.codeOutdone ? t.cart.codeOutdone : c.codeBelowMin(baht(rule.minSubtotal))}</span>
                   <button type="button" className="text-btn text-btn--link" onClick={() => setRule(null)}>{c.codeRemove}</button>
                 </p>
               ) : (

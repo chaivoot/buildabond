@@ -9,6 +9,7 @@ import { baht } from '../data/format';
 import { useI18n } from '../i18n/LocaleProvider';
 import { itemName, itemOptions, itemStatus } from '../lib/cartItem';
 import { tierShort } from '../lib/shipping';
+import { PromoLines } from './PromoLines';
 import { CloseIcon } from './Icons';
 import { QtyStepper } from './QtyStepper';
 import './CartDrawer.css';
@@ -82,6 +83,7 @@ export function CartDrawer() {
 
         <div className="cart-drawer__foot">
           <div className="sum-row muted" style={{ fontSize: 14 }}><span>{t.cart.subtotal}</span><span>{baht(subtotal)}</span></div>
+          <PromoLines />
           <div className="sum-row muted" style={{ fontSize: 14 }}><span>{t.cart.shipping}</span><span>{baht(shipping)}</span></div>
           <div className="sum-row cart-drawer__total"><span>{t.cart.total}</span><span>{baht(total)}</span></div>
           <Link href="/checkout" className="btn btn--primary btn--block" style={{ marginTop: 6, height: 52 }} onClick={closeDrawer}>

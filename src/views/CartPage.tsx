@@ -1,5 +1,6 @@
 'use client';
 
+import { PromoLines } from '../components/PromoLines';
 import Image from 'next/image';
 import Link from 'next/link';
 import { MiniProductCard } from '../components/ProductTile';
@@ -57,6 +58,7 @@ export function CartPage({ crossSell }: { crossSell: Product[] }) {
             <h2 className="num-display" style={{ fontWeight: 400, fontSize: 22 }}>{c.summary}</h2>
             <div className="stack" style={{ marginTop: 16, fontSize: 15 }}>
               <div className="sum-row"><span>{c.subtotalCount(count)}</span><span>{baht(subtotal)}</span></div>
+              <PromoLines />
               <div className="sum-row"><span>{c.shippingWeight(kg)}</span><span>{baht(shipping)}</span></div>
             </div>
             <table className="ship-table">

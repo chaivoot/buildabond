@@ -8,6 +8,7 @@ import { SITE } from '../../data/site';
 import { isLocale, LOCALES } from '../../i18n/config';
 import { getDict } from '../../i18n';
 import { getSettings } from '../../server/settings';
+import { listShopPromotions } from '../../server/promotions';
 import { fontVariables } from '../fonts';
 import '../../styles/global.css';
 
@@ -38,11 +39,11 @@ export const viewport: Viewport = { themeColor: '#ffffff' };
 export default async function RootLayout({ children, params }: Props) {
   const { lang } = await params;
   if (!isLocale(lang)) notFound();
-  const settings = await getSettings();
+  const [settings, promotions] = await Promise.all([getSettings(), listShopPromotions().catch(() => [])]);
   return (
     <html lang={lang} className={fontVariables}>
       <body>
-        <Providers lang={lang} settings={settings}>
+        <Providers lang={lang} settings={settings} promotions={promotions}>
           {children}
           <SiteFooter />
         </Providers>

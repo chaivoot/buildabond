@@ -21,6 +21,7 @@ const T = {
     orderNo: 'เลขออร์เดอร์',
     subtotal: 'ยอดสินค้า',
     discount: (c: string) => `ส่วนลด (${c})`,
+    promo: (n: string) => `โปรโมชั่น: ${n}`,
     shipping: (kg: number) => `ค่าส่ง (${kg} กก.)`,
     total: 'ยอดที่ต้องโอน',
     viewOrder: 'ดูออร์เดอร์และอัปโหลดสลิป',
@@ -51,6 +52,7 @@ const T = {
     orderNo: 'Order number',
     subtotal: 'Subtotal',
     discount: (c: string) => `Discount (${c})`,
+    promo: (n: string) => `Promotion: ${n}`,
     shipping: (kg: number) => `Shipping (${kg} kg)`,
     total: 'Amount to pay',
     viewOrder: 'View order and upload slip',
@@ -106,6 +108,7 @@ function summary(o: Order, t: (typeof T)[Lang]) {
     .join('');
   return `<table style="width:100%;border-collapse:collapse;font-size:15px;margin-top:14px">${items}
 ${row(t.subtotal, money(o.subtotal), 'border-top:1px solid #eee5d8')}
+${o.promoDiscount > 0 ? row(esc(t.promo(o.promoName)), `−${money(o.promoDiscount)}`, 'color:#1d6b2a') : ''}
 ${o.discount > 0 ? row(esc(t.discount(o.discountCode)), `−${money(o.discount)}`, 'color:#1d6b2a') : ''}
 ${row(t.shipping(o.kg), money(o.shipping))}
 ${row(`<strong>${t.total}</strong>`, `<strong>${money(o.total)}</strong>`, 'font-size:17px')}</table>`;
@@ -115,6 +118,7 @@ const textSummary = (o: Order, t: (typeof T)[Lang]) =>
   [
     ...o.items.map((i) => `- ${i.name}${i.opt && i.opt !== '—' ? ` (${i.opt})` : ''}${i.qty > 1 ? ` × ${i.qty}` : ''}: ${money(i.unitPrice * i.qty)}`),
     `${t.subtotal}: ${money(o.subtotal)}`,
+    o.promoDiscount > 0 ? `${t.promo(o.promoName)}: −${money(o.promoDiscount)}` : '',
     o.discount > 0 ? `${t.discount(o.discountCode)}: −${money(o.discount)}` : '',
     `${t.shipping(o.kg)}: ${money(o.shipping)}`,
     `${t.total}: ${money(o.total)}`,

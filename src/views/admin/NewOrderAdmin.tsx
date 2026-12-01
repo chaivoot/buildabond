@@ -3,7 +3,8 @@
 import Link from 'next/link';
 import { useMemo, useState, useTransition } from 'react';
 import { baht } from '../../data/format';
-import { codeProblem, discountFor, discountLabel } from '../../lib/discount';
+import { codeProblem, discountLabel } from '../../lib/discount';
+import { bestPromotion, splitDiscounts, type LivePromotion } from '../../lib/promotions';
 import { formatPhone, phoneSearchDigits } from '../../lib/phone';
 import { priceLine } from '../../lib/pricing';
 import { provinceOptions } from '../../lib/provinces';
@@ -31,7 +32,7 @@ const newLine = (slug?: string): Line => ({ key: nextKey++, slug, qty: 1, size: 
 
 const EMPTY = { name: '', phone: '', email: '', street: '', subdistrict: '', district: '', province: '', postcode: '', note: '' };
 
-export function NewOrderAdmin({ products, customers, settings, codes }: { products: Product[]; customers: PickCustomer[]; settings: ShopSettings; codes: DiscountCode[] }) {
+export function NewOrderAdmin({ products, customers, settings, codes, promotions = [] }: { products: Product[]; customers: PickCustomer[]; settings: ShopSettings; codes: DiscountCode[]; promotions?: LivePromotion[] }) {
   const sellable = products.filter((p) => p.price > 0 || (p.detail.sizes?.length ?? 0) > 0);
   const bySlug = useMemo(() => new Map(products.map((p) => [p.slug, p])), [products]);
   const [source, setSource] = useState('line');
@@ -42,6 +43,7 @@ export function NewOrderAdmin({ products, customers, settings, codes }: { produc
   const [code, setCode] = useState('');
   const [giveCodeDiscount, setGiveCodeDiscount] = useState(true);
   const [manualDiscount, setManualDiscount] = useState(0);
+  const [applyPromotion, setApplyPromotion] = useState(true);
   const [shippingOverride, setShippingOverride] = useState<string>('');
   const [paid, setPaid] = useState(false);
   const [emailCustomer, setEmailCustomer] = useState(true);
@@ -77,8 +79,13 @@ export function NewOrderAdmin({ products, customers, settings, codes }: { produc
   const chosen = codes.find((x) => x.code === code) ?? null;
   const codeIssue = chosen && giveCodeDiscount ? codeProblem(chosen, subtotal) : null;
   const codeRule = chosen && giveCodeDiscount && !codeIssue ? chosen : null;
-  const discount = codeRule ? discountFor(codeRule, subtotal) : Math.max(0, Math.min(subtotal, manualDiscount || 0));
-  const total = subtotal - discount + shipping;
+  const livePromos = applyPromotion ? promotions : [];
+  const split = codeRule ? splitDiscounts(livePromos, codeRule, subtotal) : null;
+  const best = split ? null : bestPromotion(livePromos, subtotal);
+  const promo = split ? split.promo : best?.promo ?? null;
+  const promoOff = split ? split.promoDiscount : best?.discount ?? 0;
+  const discount = split ? split.codeDiscount : Math.max(0, Math.min(subtotal - promoOff, manualDiscount || 0));
+  const total = subtotal - promoOff - discount + shipping;
 
   const submit = () => {
     setError('');
@@ -88,6 +95,7 @@ export function NewOrderAdmin({ products, customers, settings, codes }: { produc
         lines: lines.map(({ key: _k, ...l }) => l),
         discountCode: chosen?.code ?? '',
         applyCodeDiscount: giveCodeDiscount,
+        applyPromotion,
         manualDiscount: codeRule ? 0 : manualDiscount,
         shipping: shippingOverride === '' ? null : Number(shippingOverride),
         paid,
@@ -107,6 +115,7 @@ export function NewOrderAdmin({ products, customers, settings, codes }: { produc
           const lp = linePrice(l);
           return `• ${p ? p.name : l.name}${lp.opt && lp.opt !== '—' ? ` (${lp.opt})` : ''} × ${l.qty} = ${baht(lp.unit * l.qty)}`;
         }),
+        promoOff > 0 && promo ? `โปรโมชั่น ${promo.name} −${baht(promoOff)}` : '',
         discount > 0 ? `ส่วนลด${codeRule ? ` (${codeRule.code})` : ''} −${baht(discount)}` : '',
         `ค่าส่ง ${baht(shipping)}`,
         `ยอดที่ต้องโอน ${baht(total)}`,
@@ -283,6 +292,12 @@ export function NewOrderAdmin({ products, customers, settings, codes }: { produc
             </label>
           </div>
           <div style={{ marginTop: 12, display: 'flex', flexDirection: 'column', gap: 2 }}>
+            {promotions.length > 0 && (
+              <label className="admin-check">
+                <input type="checkbox" checked={applyPromotion} onChange={(e) => setApplyPromotion(e.target.checked)} />
+                ใช้โปรโมชั่นอัตโนมัติ{promo && promoOff > 0 ? ` · ${promo.name} −${baht(promoOff)}` : ' (ยอดนี้ยังไม่เข้าเงื่อนไขโปรไหน)'}
+              </label>
+            )}
             <label className="admin-check"><input type="checkbox" checked={paid} onChange={(e) => setPaid(e.target.checked)} />ลูกค้าโอนเงินแล้ว (ตั้งสถานะเป็น "ยืนยันแล้ว" ทันที)</label>
             <label className="admin-check"><input type="checkbox" checked={emailCustomer} disabled={!c.email} onChange={(e) => setEmailCustomer(e.target.checked)} />ส่งอีเมล{paid ? 'ยืนยันการชำระ' : 'สรุปออร์เดอร์และวิธีชำระเงิน'}ให้ลูกค้า{!c.email && ' (ต้องมีอีเมล)'}</label>
           </div>
@@ -292,6 +307,7 @@ export function NewOrderAdmin({ products, customers, settings, codes }: { produc
       <div className="admin-actions" style={{ maxWidth: 980 }}>
         <div className="admin-new-order__sum">
           <span>ยอดสินค้า {baht(subtotal)}</span>
+          {promoOff > 0 && <span style={{ color: '#1d6b2a' }}>โปร −{baht(promoOff)}</span>}
           {discount > 0 && <span style={{ color: '#1d6b2a' }}>ส่วนลด −{baht(discount)}</span>}
           <span>ค่าส่ง {baht(shipping)}</span>
           <strong>รวม {baht(total)}</strong>

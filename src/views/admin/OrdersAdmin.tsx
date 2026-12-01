@@ -35,12 +35,12 @@ function exportOrders(orders: Order[], from: string, to: string, kind: 'orders' 
     return;
   }
   downloadCsv(name, [
-    ['เลขออร์เดอร์', 'วันที่', 'เวลา', 'สถานะ', 'ช่องทาง', 'ลูกค้า', 'เบอร์โทร', 'อีเมล', 'ที่อยู่', 'รายการ', 'จำนวนชิ้น', 'ยอดสินค้า', 'โค้ด / Affiliate', 'ส่วนลด', 'ค่าส่ง', 'ยอดรวม', 'น้ำหนัก (กก.)',
+    ['เลขออร์เดอร์', 'วันที่', 'เวลา', 'สถานะ', 'ช่องทาง', 'ลูกค้า', 'เบอร์โทร', 'อีเมล', 'ที่อยู่', 'รายการ', 'จำนวนชิ้น', 'ยอดสินค้า', 'โปรโมชั่น', 'ส่วนลดโปร', 'โค้ด / Affiliate', 'ส่วนลดโค้ด', 'ค่าส่ง', 'ยอดรวม', 'น้ำหนัก (กก.)',
       'ส่งสลิป', 'ยืนยันชำระ', 'จัดส่ง', 'ขนส่ง', 'เลขพัสดุ', 'หมายเหตุ'],
     ...list.map((o) => [
       o.id, ...bkk(o.createdAt), o.status, SOURCE_EXPORT[o.source] ?? o.source, o.name, o.phone, o.email, o.address,
       o.items.map((i) => `${i.name}${i.opt && i.opt !== '—' ? ` (${i.opt})` : ''} × ${i.qty}`).join('; '),
-      o.items.reduce((a, i) => a + i.qty, 0), o.subtotal, o.discountCode, o.discount, o.shipping, o.total, o.kg,
+      o.items.reduce((a, i) => a + i.qty, 0), o.subtotal, o.promoName, o.promoDiscount, o.discountCode, o.discount, o.shipping, o.total, o.kg,
       bkk(o.slipAt).join(' ').trim(), bkk(o.confirmedAt).join(' ').trim(), bkk(o.shippedAt).join(' ').trim(), o.carrier, o.tracking, o.note,
     ]),
   ]);
@@ -192,6 +192,9 @@ export function OrdersAdmin({ orders, initialOrder, codes = [] }: { orders: Orde
                   <span>{baht(it.unitPrice * it.qty)}</span>
                 </li>
               ))}
+              {sel.promoDiscount > 0 && (
+                <li style={{ color: '#1d6b2a' }}><span>โปรโมชั่น: {sel.promoName}</span><span>−{baht(sel.promoDiscount)}</span></li>
+              )}
               {sel.discount > 0 && (
                 <li style={{ color: '#1d6b2a' }}><span>ส่วนลด (โค้ด {sel.discountCode})</span><span>−{baht(sel.discount)}</span></li>
               )}

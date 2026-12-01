@@ -249,3 +249,7 @@ fieldset.plain legend { padding: 0; font-size: 15px; font-weight: 600; }
 /* ---------- Inline checkbox row ---------- */
 .check-row { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; font-size: 14px; cursor: pointer; }
 .check-row input { width: 18px; height: 18px; accent-color: var(--ink); margin: 0; flex: none; }
+
+/* Automatic promotions */
+.promo-row { color: #1d6b2a; }
+.promo-next { margin: 4px 0 0; padding: 8px 12px; border-radius: 10px; background: var(--green-tint); color: #1d4f22; font-size: 13px; line-height: 1.5; }
