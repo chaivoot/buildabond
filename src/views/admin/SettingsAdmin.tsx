@@ -19,6 +19,19 @@ export function SettingsAdmin({ settings, emailOn, emailLog }: { settings: ShopS
   const [pending, start] = useTransition();
 
   const patch = (p: Partial<ShopSettings>) => { setS((x) => ({ ...x, ...p })); setSaved(false); setDirty(true); };
+  /** Adds a top band: the current open-ended band gets an upper limit (10 kg, or 5 kg more), the new one is "and up". */
+  const addTier = () => {
+    const tiers = s.shipping;
+    const last = tiers[tiers.length - 1];
+    const lo = tiers.length > 1 ? tiers[tiers.length - 2].upToKg ?? 0 : 0;
+    const cut = lo < 10 ? 10 : lo + 5;
+    patch({ shipping: [...tiers.slice(0, -1), { ...last, upToKg: cut }, { upToKg: null, fee: last.fee }] });
+  };
+  /** Removes a band; removing the last one makes the one before it open-ended. */
+  const removeTier = (i: number) => {
+    const next = s.shipping.filter((_, j) => j !== i);
+    patch({ shipping: next.map((t, j) => (j === next.length - 1 ? { ...t, upToKg: null } : t)) });
+  };
   const setTier = (i: number, k: 'upToKg' | 'fee', v: number) =>
     patch({ shipping: s.shipping.map((t, j) => (j === i ? { ...t, [k]: v } : t)) });
   const promptpayValid = !s.promptpay || promptPayPayload(s.promptpay) !== null;
@@ -118,7 +131,7 @@ export function SettingsAdmin({ settings, emailOn, emailLog }: { settings: ShopS
           <h2>ค่าส่งตามน้ำหนักรวม</h2>
           <table className="admin__table" style={{ minWidth: 0 }}>
             <thead>
-              <tr><th scope="col">ช่วงน้ำหนัก</th><th scope="col">ไม่เกิน (กก.)</th><th scope="col">ค่าส่ง (บาท)</th></tr>
+              <tr><th scope="col">ช่วงน้ำหนัก</th><th scope="col">ไม่เกิน (กก.)</th><th scope="col">ค่าส่ง (บาท)</th><th scope="col"><span className="visually-hidden">ลบ</span></th></tr>
             </thead>
             <tbody>
               {s.shipping.map((t, i) => (
@@ -132,10 +145,17 @@ export function SettingsAdmin({ settings, emailOn, emailLog }: { settings: ShopS
                   <td>
                     <input className="input input--sm" style={{ maxWidth: 120 }} type="number" min={0} value={t.fee} aria-label={`ค่าส่งช่วงที่ ${i + 1}`} onChange={(e) => setTier(i, 'fee', Number(e.target.value))} />
                   </td>
+                  <td>
+                    {s.shipping.length > 1 && (
+                      <button type="button" className="admin-tiers__remove" aria-label={`ลบช่วงที่ ${i + 1}`} onClick={() => removeTier(i)}>✕</button>
+                    )}
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
+          <button type="button" className="btn btn--ghost btn--sm" style={{ marginTop: 10 }} disabled={s.shipping.length >= 10} onClick={addTier}>+ เพิ่มช่วงน้ำหนัก</button>
+          <p className="small" style={{ marginTop: 6 }}>ช่วงใหม่จะต่อท้ายเป็น "ขึ้นไป" แล้วช่วงก่อนหน้าจะมีน้ำหนักสูงสุดให้แก้ · น้ำหนักต้องเรียงจากน้อยไปมาก</p>
         </section>
 
         <section className="admin-card">
