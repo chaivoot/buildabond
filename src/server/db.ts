@@ -157,6 +157,8 @@ const SCHEMA = [
     note text NOT NULL DEFAULT '',
     created_at timestamptz NOT NULL DEFAULT now()
   )`,
+  `ALTER TABLE promotions ADD COLUMN IF NOT EXISTS type text NOT NULL DEFAULT 'cart'`,
+  `ALTER TABLE promotions ADD COLUMN IF NOT EXISTS combo_items jsonb NOT NULL DEFAULT '[]'`,
   `CREATE TABLE IF NOT EXISTS stock_levels (
     slug text NOT NULL,
     variant text NOT NULL,

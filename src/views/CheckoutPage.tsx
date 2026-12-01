@@ -15,7 +15,7 @@ import { provinceOptions } from '../lib/provinces';
 import { loadCustomer, saveCustomer, type SavedCustomer } from '../lib/savedCustomer';
 import { checkDiscountCode, confirmCustomerChange, findReturningCustomer, placeOrder } from '../server/actions/shop';
 import { discountLabel, type DiscountRule } from '../lib/discount';
-import { splitDiscounts } from '../lib/promotions';
+import { applyPromotions } from '../lib/promotions';
 import { usePromotions } from '../context/SettingsContext';
 import { PromoLines } from '../components/PromoLines';
 import './CheckoutPage.css';
@@ -57,7 +57,7 @@ export function CheckoutPage() {
   const [checkingCode, setCheckingCode] = useState(false);
   const promotions = usePromotions();
   // Automatic promotion + code, combined the same way the server does it.
-  const split = splitDiscounts(promotions, rule, subtotal);
+  const split = applyPromotions(promotions, items.map((i) => ({ slug: i.slug, qty: i.qty, unitPrice: i.unitPrice })), rule);
   const discount = split.codeDiscount;
   const due = subtotal - split.promoDiscount - discount + shipping;
   const cartLines = () => items.map(({ slug, qty, size, color, magnets, custom }) => ({ slug, qty, size, color, magnets, custom }));
@@ -313,7 +313,7 @@ export function CheckoutPage() {
             </details>
             <div className="stack divider-top" style={css({ marginTop: 16, paddingTop: 14, '--gap': '8px', fontSize: 15 })}>
               <div className="sum-row"><span>{c.subtotal}</span><span>{baht(subtotal)}</span></div>
-              <PromoLines discount={split.promoDiscount} />
+              <PromoLines applied={split.applied} />
               {discount > 0 && rule && (
                 <div className="sum-row checkout-discount"><span>{c.discountRow(rule.code)}</span><span>−{baht(discount)}</span></div>
               )}

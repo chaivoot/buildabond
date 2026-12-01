@@ -10,7 +10,7 @@ import { codeProblem, discountFor, normalizeCode, type DiscountRule } from '../.
 import { getDiscount, redeemDiscount, releaseDiscount } from '../discounts';
 import { moveStock } from '../stock';
 import { listShopPromotions } from '../promotions';
-import { splitDiscounts } from '../../lib/promotions';
+import { applyPromotions, appliedNames } from '../../lib/promotions';
 import type { Dict } from '../../i18n/th';
 import type { Order, OrderItem } from '../../lib/types';
 import { allowAttempt, isEmail, isPhone, lookupCustomer, normalizeEmail, normalizePhone, recordCustomer, verifiedAddress, type CustomerAddress, type Lookup } from '../customers';
@@ -93,14 +93,14 @@ export async function placeOrder(input: CheckoutInput): Promise<Result<{ id: str
     const problem = codeProblem(code, subtotal);
     if (problem || !code) return { ok: false, error: problem ?? 'codeInvalid' };
   }
-  const split = splitDiscounts(promotions, code, subtotal);
+  const split = applyPromotions(promotions, items.map((i) => ({ slug: i.slug, qty: i.qty, unitPrice: i.unitPrice })), code);
   if (code) {
     // Still credited to the code's affiliate when the promotion won; a use is only counted when it gave a discount.
     if (split.codeDiscount > 0 && !(await redeemDiscount(code.code))) return { ok: false, error: 'codeUsedUp' };
     discountCode = code.code;
     discount = split.codeDiscount;
   }
-  const promoName = split.promo?.name ?? '';
+  const promoName = appliedNames(split.applied);
   const promoDiscount = split.promoDiscount;
   const old = { phone: clean(input.oldPhone, 40) || undefined, email: clean(input.oldEmail, 200) || undefined };
   let placed: { id: string; key: string };

@@ -4,7 +4,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { parseCart, type CartItem } from '../lib/cartItem';
 import { shippingFee, shippingTier } from '../lib/shipping';
 import { usePromotions, useShopSettings } from './SettingsContext';
-import { bestPromotion, nextPromotion, type LivePromotion } from '../lib/promotions';
+import { applyPromotions, comboHints, nextPromotion, type AppliedPromotion, type LivePromotion } from '../lib/promotions';
+import type { ComboItem } from '../lib/types';
 
 export type { CartItem };
 
@@ -18,9 +19,11 @@ interface CartState {
   tier: number;
   shipping: number;
   /** Best automatic promotion for this cart (before any discount code), and the next one within reach. */
-  promo: LivePromotion | null;
+  promos: AppliedPromotion[];
   promoDiscount: number;
   nextPromo: { promo: LivePromotion; need: number } | null;
+  /** Combos started but not complete, with what's missing. */
+  comboHints: { promo: LivePromotion; missing: ComboItem[] }[];
   /** subtotal − promotion + shipping (a discount code is applied at checkout) */
   total: number;
   add: (item: Omit<CartItem, 'id' | 'qty'>, qty?: number) => void;
@@ -97,11 +100,13 @@ export function CartProvider({ children }: { children: ReactNode }) {
     }
     kg = Math.round(kg * 10) / 10;
     const shipping = shippingFee(kg, settings.shipping);
-    const best = bestPromotion(promotions, subtotal);
+    const lines = items.map((i) => ({ slug: i.slug, qty: i.qty, unitPrice: i.unitPrice }));
+    const auto = applyPromotions(promotions, lines, null);
     return {
       items, loaded, count, subtotal, kg, tier: shippingTier(kg, settings.shipping), shipping,
-      promo: best?.promo ?? null, promoDiscount: best?.discount ?? 0, nextPromo: count ? nextPromotion(promotions, subtotal) : null,
-      total: subtotal - (best?.discount ?? 0) + shipping,
+      promos: auto.applied, promoDiscount: auto.promoDiscount, nextPromo: count ? nextPromotion(promotions, subtotal) : null,
+      comboHints: comboHints(promotions, lines),
+      total: subtotal - auto.promoDiscount + shipping,
       add, setQty, remove, clear,
       drawerOpen,
       openDrawer: () => setDrawerOpen(true),

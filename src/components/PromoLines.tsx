@@ -1,22 +1,37 @@
 'use client';
 
+import Link from 'next/link';
 import { useCart } from '../context/CartContext';
 import { baht } from '../data/format';
 import { useI18n } from '../i18n/LocaleProvider';
-import { promoLabel } from '../lib/promotions';
+import { comboOffLabel, promoLabel, type AppliedPromotion } from '../lib/promotions';
 
-/** The automatic-promotion row ("− ฿1,200") and the "add ฿X more to get …" nudge, for cart summaries. */
-export function PromoLines({ discount, showNext = true }: { discount?: number; showNext?: boolean }) {
+/**
+ * Automatic-promotion rows ("− ฿1,200") and the nudges: "add ฿X more to get …" and "add Target Box to get the combo".
+ * `applied` overrides the cart's own result (checkout passes the one that includes the discount code).
+ */
+export function PromoLines({ applied, showHints = true }: { applied?: AppliedPromotion[]; showHints?: boolean }) {
   const { lang, t } = useI18n();
-  const { promo, promoDiscount, nextPromo } = useCart();
-  const off = discount ?? promoDiscount;
+  const cart = useCart();
+  const rows = applied ?? cart.promos;
   return (
     <>
-      {promo && off > 0 && (
-        <div className="sum-row promo-row"><span>{t.cart.promoRow(promoLabel(promo, lang))}</span><span>−{baht(off)}</span></div>
-      )}
-      {showNext && nextPromo && (
-        <p className="promo-next">{t.cart.promoNext(baht(nextPromo.need), promoLabel(nextPromo.promo, lang))}</p>
+      {rows.map((a) => (
+        <div key={a.promo.id} className="sum-row promo-row">
+          <span>{t.cart.promoRow(promoLabel(a.promo, lang))}{a.times > 1 ? ` ×${a.times}` : ''}</span>
+          <span>−{baht(a.discount)}</span>
+        </div>
+      ))}
+      {showHints && cart.comboHints.map((h) => (
+        <p key={h.promo.id} className="promo-next">
+          {t.cart.comboNext(comboOffLabel(h.promo), promoLabel(h.promo, lang))}{' '}
+          {h.missing.map((m, i) => (
+            <span key={m.slug}>{i > 0 && ', '}<Link href={`/products/${m.slug}`}>{m.name}{m.qty > 1 ? ` ×${m.qty}` : ''}</Link></span>
+          ))}
+        </p>
+      ))}
+      {showHints && cart.nextPromo && (
+        <p className="promo-next">{t.cart.promoNext(baht(cart.nextPromo.need), promoLabel(cart.nextPromo.promo, lang))}</p>
       )}
     </>
   );

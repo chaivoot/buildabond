@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useMemo, useState, useTransition } from 'react';
 import { baht } from '../../data/format';
 import { codeProblem, discountLabel } from '../../lib/discount';
-import { bestPromotion, splitDiscounts, type LivePromotion } from '../../lib/promotions';
+import { applyPromotions, appliedNames, type LivePromotion } from '../../lib/promotions';
 import { formatPhone, phoneSearchDigits } from '../../lib/phone';
 import { priceLine } from '../../lib/pricing';
 import { provinceOptions } from '../../lib/provinces';
@@ -80,11 +80,12 @@ export function NewOrderAdmin({ products, customers, settings, codes, promotions
   const codeIssue = chosen && giveCodeDiscount ? codeProblem(chosen, subtotal) : null;
   const codeRule = chosen && giveCodeDiscount && !codeIssue ? chosen : null;
   const livePromos = applyPromotion ? promotions : [];
-  const split = codeRule ? splitDiscounts(livePromos, codeRule, subtotal) : null;
-  const best = split ? null : bestPromotion(livePromos, subtotal);
-  const promo = split ? split.promo : best?.promo ?? null;
-  const promoOff = split ? split.promoDiscount : best?.discount ?? 0;
-  const discount = split ? split.codeDiscount : Math.max(0, Math.min(subtotal - promoOff, manualDiscount || 0));
+  // Same lines the server prices (custom lines count towards cart promotions, not combos).
+  const promoLines = lines.map((l) => ({ slug: l.slug ?? 'custom-line', qty: Number(l.qty) || 1, unitPrice: linePrice(l).unit }));
+  const auto = applyPromotions(livePromos, promoLines, codeRule);
+  const promo = auto.applied.length ? { name: appliedNames(auto.applied) } : null;
+  const promoOff = auto.promoDiscount;
+  const discount = codeRule ? auto.codeDiscount : Math.max(0, Math.min(subtotal - promoOff, manualDiscount || 0));
   const total = subtotal - promoOff - discount + shipping;
 
   const submit = () => {

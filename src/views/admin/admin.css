@@ -129,6 +129,13 @@
 .admin-report__orders li { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; padding: 6px 0; border-bottom: 1px solid #efe6d6; }
 .admin-report__orders li:last-child { border-bottom: 0; }
 
+/* ---------- Combo ---------- */
+.admin-combo { margin-bottom: 14px; padding: 12px; border-radius: 12px; background: var(--sand-2); }
+.admin-combo__row { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; flex-wrap: wrap; }
+.admin-combo__row select { flex: 1 1 220px; height: 42px; }
+.admin-combo__row label { display: inline-flex; gap: 6px; align-items: center; }
+.admin-combo__row .input--sm { width: 72px; height: 40px; }
+
 /* ---------- Commission ---------- */
 .admin-commission { border-top: 1px solid var(--line-soft); padding-top: 14px; }
 .admin-commission legend { font-size: 14px; font-weight: 500; }
