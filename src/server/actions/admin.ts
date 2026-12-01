@@ -9,7 +9,7 @@ import { revalidatePath } from 'next/cache';
 import { after } from 'next/server';
 import { emailOrderPlaced, emailPaymentConfirmed, emailShipped } from '../orderEmails';
 import { codeProblem } from '../../lib/discount';
-import { bestPromotion, splitDiscounts } from '../../lib/promotions';
+import { applyPromotions, appliedNames } from '../../lib/promotions';
 import { deletePromotion, listShopPromotions, savePromotion } from '../promotions';
 import { redeemDiscount } from '../discounts';
 import { priceLine } from '../../lib/pricing';
@@ -297,6 +297,7 @@ export async function createAdminOrder(input: AdminOrderInput): Promise<{ id: st
   // Automatic promotion (unless switched off for this order), combined with a code the same way as checkout.
   const promos = input.applyPromotion === false ? [] : await listShopPromotions();
   const manual = Math.max(0, Math.round(Number(input.manualDiscount) || 0));
+  const promoLines = items.map((i) => ({ slug: i.slug, qty: i.qty, unitPrice: i.unitPrice }));
   let discountCode = '';
   let discount = 0;
   let promoName = '';
@@ -306,11 +307,11 @@ export async function createAdminOrder(input: AdminOrderInput): Promise<{ id: st
     const code = await getDiscount(wanted);
     const problem = codeProblem(code, subtotal);
     if (problem || !code) return { error: th.errors[problem ?? 'codeInvalid'] };
-    const split = splitDiscounts(promos, code, subtotal);
+    const split = applyPromotions(promos, promoLines, code);
     if (split.codeDiscount > 0 && !(await redeemDiscount(code.code))) return { error: th.errors.codeUsedUp };
     discountCode = code.code;
     discount = split.codeDiscount;
-    promoName = split.promo?.name ?? '';
+    promoName = appliedNames(split.applied);
     promoDiscount = split.promoDiscount;
   } else {
     if (wanted) {
@@ -319,9 +320,9 @@ export async function createAdminOrder(input: AdminOrderInput): Promise<{ id: st
       if (!code) return { error: th.errors.codeInvalid };
       discountCode = code.code;
     }
-    const best = bestPromotion(promos, subtotal);
-    promoName = best?.promo.name ?? '';
-    promoDiscount = best?.discount ?? 0;
+    const auto = applyPromotions(promos, promoLines, null);
+    promoName = appliedNames(auto.applied);
+    promoDiscount = auto.promoDiscount;
     discount = Math.min(subtotal - promoDiscount, manual);
   }
 
@@ -405,16 +406,30 @@ export async function savePromotionAction(input: Promotion): Promise<{ error?: s
   const endsAt = date(input.endsAt);
   if (startsAt === undefined || endsAt === undefined) return { error: 'วันที่ไม่ถูกต้อง' };
   if (startsAt && endsAt && endsAt < startsAt) return { error: 'วันสิ้นสุดต้องอยู่หลังวันเริ่ม' };
+  const type = input.type === 'combo' ? 'combo' : 'cart';
+  let comboItems: { slug: string; name: string; qty: number }[] = [];
+  if (type === 'combo') {
+    const all = await listProducts({ includeHidden: true });
+    const merged = new Map<string, number>();
+    for (const it of Array.isArray(input.comboItems) ? input.comboItems.slice(0, 6) : []) {
+      if (!all.some((p) => p.slug === it.slug)) return { error: 'มีสินค้าในคอมโบที่ไม่พบแล้ว' };
+      merged.set(it.slug, (merged.get(it.slug) ?? 0) + Math.max(1, Math.min(10, Math.floor(Number(it.qty) || 1))));
+    }
+    comboItems = [...merged].map(([slug, qty]) => ({ slug, qty, name: all.find((p) => p.slug === slug)!.name }));
+    if (comboItems.reduce((a, it) => a + it.qty, 0) < 2) return { error: 'คอมโบต้องมีสินค้าอย่างน้อย 2 ชิ้น' };
+  }
   const maxDiscount = input.maxDiscount === null || input.maxDiscount === undefined || String(input.maxDiscount) === '' ? null : Math.max(1, Math.round(Number(input.maxDiscount)));
   await savePromotion({
     ...input,
     id: input.id || crypto.randomUUID(),
+    type,
+    comboItems,
     name,
     nameEn: String(input.nameEn ?? '').trim().slice(0, 120),
     active: !!input.active,
     startsAt,
     endsAt,
-    minSubtotal: Math.max(0, Math.round(Number(input.minSubtotal) || 0)),
+    minSubtotal: type === 'combo' ? 0 : Math.max(0, Math.round(Number(input.minSubtotal) || 0)),
     kind,
     value,
     maxDiscount: kind === 'percent' ? maxDiscount : null,

@@ -14,6 +14,8 @@ import { img } from '../data/images';
 import { categoryLabel, filterForCategory, type Product } from '../data/products';
 import { useShopSettings } from '../context/SettingsContext';
 import { firstAvailable, isColorSoldOut, priceLine } from '../lib/pricing';
+import { usePromotions } from '../context/SettingsContext';
+import { comboOffLabel, combosFor, promoLabel } from '../lib/promotions';
 import { tiersSummary } from '../lib/shipping';
 import { css } from '../data/style';
 import { useI18n } from '../i18n/LocaleProvider';
@@ -29,6 +31,7 @@ export function ProductPage({ product: p, related }: { product: Product; related
   const pt = t.product;
   const settings = useShopSettings();
   const { add, openDrawer } = useCart();
+  const combos = combosFor(usePromotions(), p.slug);
   const [imgIdx, setImgIdx] = useState(0);
   const [playing, setPlaying] = useState(false);
   // Start on the first option that isn't sold out.
@@ -173,6 +176,24 @@ export function ProductPage({ product: p, related }: { product: Product; related
                 </span>
                 <span className="magnet-option__price">+{baht(p.magnetCount * settings.magnetPrice)}</span>
               </label>
+            )}
+
+            {combos.length > 0 && (
+              <div className="pdp-combos">
+                {combos.map((c) => {
+                  const others = c.comboItems.filter((it) => it.slug !== p.slug || it.qty > 1).map((it) => (it.slug === p.slug ? { ...it, qty: it.qty - 1 } : it));
+                  return (
+                    <p key={c.id}>
+                      <span className="tag tag--green">{pt.comboTag}</span>{' '}
+                      {pt.comboWith(comboOffLabel(c))}{' '}
+                      {others.map((it, i) => (
+                        <span key={it.slug}>{i > 0 && ' + '}{it.slug === p.slug ? `${p.name}` : <Link href={`/products/${it.slug}`}>{it.name}</Link>}{it.qty > 1 ? ` ×${it.qty}` : ''}</span>
+                      ))}
+                      <span className="small" style={{ display: 'block', marginTop: 2 }}>{promoLabel(c, lang)}</span>
+                    </p>
+                  );
+                })}
+              </div>
             )}
 
             <div className="stack">

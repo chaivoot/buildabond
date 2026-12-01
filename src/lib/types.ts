@@ -210,8 +210,19 @@ export interface CodeOrder {
 }
 
 /** An automatic discount: applies by itself when the cart meets the conditions during its dates. */
+/** One product a combo needs (any size or colour), with its name as shown when the combo was saved. */
+export interface ComboItem {
+  slug: string;
+  name: string;
+  qty: number;
+}
+
 export interface Promotion {
   id: string;
+  /** cart: spend ฿X on items · combo: buy these products together */
+  type: 'cart' | 'combo';
+  /** For combos: the products in one set. */
+  comboItems: ComboItem[];
   /** Shown to customers, e.g. "ซื้อครบ ฿10,000 ลด 10%" */
   name: string;
   nameEn: string;
@@ -219,8 +230,9 @@ export interface Promotion {
   /** First / last moment it runs (ISO); null = no limit. */
   startsAt: string | null;
   endsAt: string | null;
-  /** Item subtotal needed. */
+  /** Item subtotal needed (cart promotions). */
   minSubtotal: number;
+  /** cart: off the subtotal · combo: per complete set (฿ off, or % off that set's items) */
   kind: DiscountKind;
   value: number;
   /** Cap for percent discounts (baht); null = no cap. */
