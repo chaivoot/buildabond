@@ -57,9 +57,8 @@ export interface AppliedPromotion {
   times: number;
 }
 
-/** Combos first (each unit counts towards one set; bigger savings first), as many sets as the cart holds. */
-function applyCombos(promos: LivePromotion[], lines: PromoLine[], now: number): AppliedPromotion[] {
-  const pool = unitPool(lines);
+/** Combos first (each unit counts towards one set; bigger savings first), as many sets as the cart holds. Leaves unused units in `pool`. */
+function applyCombos(promos: LivePromotion[], pool: Map<string, number[]>, now: number): AppliedPromotion[] {
   const combos = promos.filter((p) => isCombo(p) && isLive(p, now)).sort((a, b) => b.value - a.value);
   const out: AppliedPromotion[] = [];
   for (const p of combos) {
@@ -86,41 +85,44 @@ function bestCartPromotion(promos: LivePromotion[], subtotal: number, now: numbe
   return best;
 }
 
+/** Why a code entered gave no discount even though it's valid (it's still recorded for the affiliate). */
+export type CodeNote = '' | 'cartPromo' | 'allCombo';
+
 export interface PromotionResult {
   applied: AppliedPromotion[];
   promoDiscount: number;
-  /** 0 when there's no code, it doesn't apply, or it lost to promotions that don't combine. */
   codeDiscount: number;
-  /** A code was entered but the promotions saved more and don't combine with it. */
-  codeOutdone: boolean;
+  codeNote: CodeNote;
 }
 
 /**
- * Everything automatic on one cart, plus an optional discount code.
- * Combos apply first; then the best cart promotion on what's left (its minimum checked against the full subtotal).
- * With a code: if every promotion used is stackable, the code applies to what's left;
- * otherwise the customer gets whichever is bigger, the promotions or the code.
+ * Everything automatic on one cart, plus an optional discount / referral code.
+ * 1. Combos apply first; units used in a set are already discounted.
+ * 2. The best cart promotion (e.g. spend ฿10,000 get 10%) applies to what's left (minimum checked on the full subtotal).
+ * 3. The code only discounts items at their normal price: units not in a combo set, and nothing at all once a cart
+ *    promotion applies (it already covers the whole cart). The code is still recorded on the order for commission.
  */
 export function applyPromotions(promos: LivePromotion[], lines: PromoLine[], code: DiscountRule | null, now = Date.now()): PromotionResult {
   const subtotal = lines.reduce((a, l) => a + l.unitPrice * l.qty, 0);
-  const combos = applyCombos(promos, lines, now);
+  const pool = unitPool(lines);
+  const combos = applyCombos(promos, pool, now);
   const comboOff = combos.reduce((a, c) => a + c.discount, 0);
-  const cartBest = bestCartPromotion(promos, subtotal, now);
   const applied = [...combos];
   let promoOff = comboOff;
+  const cartBest = bestCartPromotion(promos, subtotal, now);
   if (cartBest) {
-    const d = Math.min(cartBest.discount, subtotal - comboOff, cartBest.promo.kind === 'percent' ? promoDiscount({ ...cartBest.promo, minSubtotal: 0 }, subtotal - comboOff) : cartBest.discount);
+    const rest = subtotal - comboOff;
+    const d = Math.min(rest, cartBest.promo.kind === 'percent' ? promoDiscount({ ...cartBest.promo, minSubtotal: 0 }, rest) : cartBest.discount);
     if (d > 0) { applied.push({ ...cartBest, discount: d }); promoOff += d; }
   }
-  const codeAlone = code ? discountFor(code, subtotal) : 0;
-  if (!applied.length) return { applied, promoDiscount: 0, codeDiscount: codeAlone, codeOutdone: false };
-  if (!code) return { applied, promoDiscount: promoOff, codeDiscount: 0, codeOutdone: false };
-  if (applied.every((a) => a.promo.stackable)) {
-    const codeOn = subtotal >= code.minSubtotal ? discountFor({ ...code, minSubtotal: 0 }, subtotal - promoOff) : 0;
-    return { applied, promoDiscount: promoOff, codeDiscount: codeOn, codeOutdone: false };
-  }
-  if (codeAlone > promoOff) return { applied: [], promoDiscount: 0, codeDiscount: codeAlone, codeOutdone: false };
-  return { applied, promoDiscount: promoOff, codeDiscount: 0, codeOutdone: codeAlone > 0 };
+  if (!code) return { applied, promoDiscount: promoOff, codeDiscount: 0, codeNote: '' };
+  if (applied.some((a) => !isCombo(a.promo))) return { applied, promoDiscount: promoOff, codeDiscount: 0, codeNote: 'cartPromo' };
+  // Normal-price base: units left over after combo sets.
+  let base = 0;
+  for (const arr of pool.values()) for (const n of arr) base += n;
+  if (base <= 0) return { applied, promoDiscount: promoOff, codeDiscount: 0, codeNote: combos.length ? 'allCombo' : '' };
+  const codeOff = subtotal >= code.minSubtotal ? discountFor({ ...code, minSubtotal: 0 }, base) : 0;
+  return { applied, promoDiscount: promoOff, codeDiscount: codeOff, codeNote: '' };
 }
 
 /** Name(s) stored on the order, e.g. "Place Board + Target Box ×2 · ซื้อครบ 10,000 ลด 10%". */
