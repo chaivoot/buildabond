@@ -67,7 +67,7 @@ export function PromotionsAdmin({ promotions, products = [] }: { promotions: Pro
       </div>
       <p className="small" style={{ marginTop: 6 }}>
         ส่วนลดอัตโนมัติ ลูกค้าไม่ต้องใส่โค้ด เมื่อยอดสินค้าในตะกร้าถึงเงื่อนไขในช่วงเวลาที่ตั้งไว้ ระบบลดให้เองและบอกลูกค้าว่า "ซื้อเพิ่มอีก ฿X รับโปร" ·
-        ถ้ามีหลายโปรเข้าเงื่อนไข ใช้โปรที่ลดมากที่สุดโปรเดียว · ไม่รวมค่าส่ง
+        คอมโบลดก่อน แล้วโปรซื้อครบยอดคิดจากยอดที่เหลือ (ถ้ามีหลายโปรซื้อครบยอด ใช้อันที่ลดมากสุด) · ไม่รวมค่าส่ง · โค้ดแนะนำลดเฉพาะสินค้าราคาปกติ และไม่ลดเพิ่มเมื่อได้โปรซื้อครบยอด แต่ยังบันทึกโค้ดไว้คิดค่าคอม
       </p>
 
       {e && (
@@ -134,7 +134,6 @@ export function PromotionsAdmin({ promotions, products = [] }: { promotions: Pro
             </label>
           </div>
           <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 2 }}>
-            <label className="admin-check"><input type="checkbox" checked={e.stackable} onChange={(ev) => patch({ stackable: ev.target.checked })} />ใช้ร่วมกับโค้ดส่วนลดได้ (ลดโปรก่อน แล้วลดโค้ดจากยอดที่เหลือ) · ไม่ติ๊ก = ลูกค้าได้อันที่ลดมากกว่า</label>
             <label className="admin-check"><input type="checkbox" checked={e.active} onChange={(ev) => patch({ active: ev.target.checked })} />เปิดใช้งาน</label>
           </div>
           {e.type === 'combo' ? (
@@ -166,10 +165,10 @@ export function PromotionsAdmin({ promotions, products = [] }: { promotions: Pro
 
       <div className="admin__table-wrap" style={{ marginTop: 18 }}>
         <table className="admin__table">
-          <thead><tr><th>โปรโมชั่น</th><th>เงื่อนไข</th><th>ช่วงเวลา</th><th>ใช้กับโค้ด</th><th>สถานะ</th><th /></tr></thead>
+          <thead><tr><th>โปรโมชั่น</th><th>เงื่อนไข</th><th>ช่วงเวลา</th><th>สถานะ</th><th /></tr></thead>
           <tbody>
             {promotions.length === 0 && (
-              <tr><td colSpan={6} style={{ padding: 28, textAlign: 'center' }} className="muted">ยังไม่มีโปรโมชั่น</td></tr>
+              <tr><td colSpan={5} style={{ padding: 28, textAlign: 'center' }} className="muted">ยังไม่มีโปรโมชั่น</td></tr>
             )}
             {promotions.map((p) => {
               const st = status(p);
@@ -178,7 +177,6 @@ export function PromotionsAdmin({ promotions, products = [] }: { promotions: Pro
                   <td><span className="strong">{p.name}</span>{p.note && <><br /><span className="small">{p.note}</span></>}</td>
                   <td className="small">{describe(p)}</td>
                   <td className="small">{p.startsAt ? showDate(p.startsAt) : 'ตอนนี้'} – {p.endsAt ? showDate(p.endsAt) : 'ไม่มีกำหนด'}</td>
-                  <td className="small">{p.stackable ? 'ได้' : 'ไม่ได้'}</td>
                   <td>
                     <label className="admin-check" style={{ gap: 6 }}>
                       <input type="checkbox" checked={p.active} disabled={pending} aria-label={`เปิดใช้งาน ${p.name}`} onChange={(ev) => save({ ...p, active: ev.target.checked })} />
