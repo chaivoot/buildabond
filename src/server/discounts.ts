@@ -61,11 +61,11 @@ export async function releaseDiscount(code: string): Promise<void> {
 
 /** Every order that used a code, newest first (for the code report and affiliate payouts). */
 export async function listCodeOrders(): Promise<CodeOrder[]> {
-  const rows = await sql<{ id: string; created_at: string | Date; name: string; status: string; discount_code: string; subtotal: number; discount: number; total: number }>(
-    `SELECT id, created_at, name, status, discount_code, subtotal, discount, total FROM orders WHERE discount_code <> '' ORDER BY created_at DESC`,
+  const rows = await sql<{ id: string; created_at: string | Date; name: string; status: string; discount_code: string; subtotal: number; discount: number; promo_discount: number | null; total: number }>(
+    `SELECT id, created_at, name, status, discount_code, subtotal, discount, promo_discount, total FROM orders WHERE discount_code <> '' ORDER BY created_at DESC`,
   );
   return rows.map((r) => ({
     id: r.id, createdAt: new Date(r.created_at).toISOString(), name: r.name, status: r.status as OrderStatus,
-    discountCode: r.discount_code, subtotal: Number(r.subtotal), discount: Number(r.discount), total: Number(r.total),
+    discountCode: r.discount_code, subtotal: Number(r.subtotal), discount: Number(r.discount), promoDiscount: Number(r.promo_discount ?? 0), total: Number(r.total),
   }));
 }

@@ -140,6 +140,23 @@ const SCHEMA = [
   `ALTER TABLE orders ADD COLUMN IF NOT EXISTS discount integer NOT NULL DEFAULT 0`,
   `ALTER TABLE orders ADD COLUMN IF NOT EXISTS lang text NOT NULL DEFAULT 'th'`,
   `ALTER TABLE orders ADD COLUMN IF NOT EXISTS source text NOT NULL DEFAULT 'web'`,
+  `ALTER TABLE orders ADD COLUMN IF NOT EXISTS promo_name text NOT NULL DEFAULT ''`,
+  `ALTER TABLE orders ADD COLUMN IF NOT EXISTS promo_discount integer NOT NULL DEFAULT 0`,
+  `CREATE TABLE IF NOT EXISTS promotions (
+    id text PRIMARY KEY,
+    name text NOT NULL,
+    name_en text NOT NULL DEFAULT '',
+    active boolean NOT NULL DEFAULT true,
+    starts_at timestamptz,
+    ends_at timestamptz,
+    min_subtotal integer NOT NULL DEFAULT 0,
+    kind text NOT NULL DEFAULT 'percent',
+    value integer NOT NULL,
+    max_discount integer,
+    stackable boolean NOT NULL DEFAULT false,
+    note text NOT NULL DEFAULT '',
+    created_at timestamptz NOT NULL DEFAULT now()
+  )`,
   `CREATE TABLE IF NOT EXISTS stock_levels (
     slug text NOT NULL,
     variant text NOT NULL,

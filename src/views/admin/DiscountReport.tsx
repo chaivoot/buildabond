@@ -69,8 +69,8 @@ export function DiscountReport({ codes, orders }: { codes: DiscountCode[]; order
       if (PAID.includes(o.status)) {
         r.paid += 1;
         r.sales += o.subtotal;
-        r.discount += o.discount;
-        r.net += o.subtotal - o.discount;
+        r.discount += o.discount + o.promoDiscount;
+        r.net += o.subtotal - o.discount - o.promoDiscount;
       } else if (PENDING.includes(o.status)) r.pending += 1;
       else r.cancelled += 1;
       byCode.set(o.discountCode, r);
@@ -106,7 +106,7 @@ export function DiscountReport({ codes, orders }: { codes: DiscountCode[]; order
       ['วันที่', 'เลขออร์เดอร์', 'โค้ด', 'Affiliate', 'ลูกค้า', 'สถานะ', 'ยอดสินค้า', 'ส่วนลด', 'ยอดหลังหักส่วนลด', 'ยอดโอน (รวมค่าส่ง)', 'นับค่าคอม'],
       ...rows.flatMap((r) =>
         r.orders.map((o) => [
-          bkkDay(o.createdAt), o.id, o.discountCode, r.affiliate, o.name, o.status, o.subtotal, o.discount, o.subtotal - o.discount, o.total,
+          bkkDay(o.createdAt), o.id, o.discountCode, r.affiliate, o.name, o.status, o.subtotal, o.discount + o.promoDiscount, o.subtotal - o.discount - o.promoDiscount, o.total,
           PAID.includes(o.status) ? 'ใช่' : 'ไม่',
         ]),
       ),
@@ -186,7 +186,7 @@ export function DiscountReport({ codes, orders }: { codes: DiscountCode[]; order
                             <span>{thaiDateTime(o.createdAt)}</span>
                             <span>{o.name}</span>
                             <span className={`tag ${PAID.includes(o.status) ? 'tag--green' : PENDING.includes(o.status) ? 'tag--orange' : 'tag--sand'}`}>{o.status}</span>
-                            <span style={{ marginLeft: 'auto' }}>{baht(o.subtotal - o.discount)} <span className="small">(ลด {baht(o.discount)})</span></span>
+                            <span style={{ marginLeft: 'auto' }}>{baht(o.subtotal - o.discount - o.promoDiscount)} <span className="small">(ลด {baht(o.discount + o.promoDiscount)})</span></span>
                           </li>
                         ))}
                       </ul>

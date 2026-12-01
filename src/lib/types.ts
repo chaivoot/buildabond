@@ -139,8 +139,12 @@ export interface Order {
   subtotal: number;
   /** Discount code used (upper case), or '' */
   discountCode: string;
-  /** Baht taken off the subtotal */
+  /** Baht taken off the subtotal by the code */
   discount: number;
+  /** Automatic promotion applied (name as shown at the time), or '' */
+  promoName: string;
+  /** Baht taken off by the promotion */
+  promoDiscount: number;
   shipping: number;
   total: number;
   kg: number;
@@ -200,7 +204,31 @@ export interface CodeOrder {
   discountCode: string;
   subtotal: number;
   discount: number;
+  /** Automatic-promotion discount on the same order */
+  promoDiscount: number;
   total: number;
+}
+
+/** An automatic discount: applies by itself when the cart meets the conditions during its dates. */
+export interface Promotion {
+  id: string;
+  /** Shown to customers, e.g. "ซื้อครบ ฿10,000 ลด 10%" */
+  name: string;
+  nameEn: string;
+  active: boolean;
+  /** First / last moment it runs (ISO); null = no limit. */
+  startsAt: string | null;
+  endsAt: string | null;
+  /** Item subtotal needed. */
+  minSubtotal: number;
+  kind: DiscountKind;
+  value: number;
+  /** Cap for percent discounts (baht); null = no cap. */
+  maxDiscount: number | null;
+  /** true: a discount code can be used on top; false: the customer gets whichever of the two is bigger. */
+  stackable: boolean;
+  note: string;
+  createdAt: string;
 }
 
 export type RequestKind = 'custom' | 'business';

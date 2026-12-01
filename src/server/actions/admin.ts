@@ -4,11 +4,13 @@ import { youTubeId } from '../../lib/video';
 import { normalizeCode } from '../../lib/discount';
 import { normalizeTiers } from '../../lib/commission';
 import { deleteDiscount, getDiscount, saveDiscount } from '../discounts';
-import type { DiscountCode } from '../../lib/types';
+import type { DiscountCode, Promotion } from '../../lib/types';
 import { revalidatePath } from 'next/cache';
 import { after } from 'next/server';
 import { emailOrderPlaced, emailPaymentConfirmed, emailShipped } from '../orderEmails';
-import { codeProblem, discountFor } from '../../lib/discount';
+import { codeProblem } from '../../lib/discount';
+import { bestPromotion, splitDiscounts } from '../../lib/promotions';
+import { deletePromotion, listShopPromotions, savePromotion } from '../promotions';
 import { redeemDiscount } from '../discounts';
 import { priceLine } from '../../lib/pricing';
 import { shippingFee } from '../../lib/shipping';
@@ -237,6 +239,8 @@ export interface AdminOrderInput {
   note: string;
   lines: AdminOrderLine[];
   discountCode: string;
+  /** false: skip automatic promotions for this order. */
+  applyPromotion?: boolean;
   /** false: the code only credits its affiliate; the customer doesn't get its discount. */
   applyCodeDiscount?: boolean;
   /** Baht off when the code's discount isn't used. */
@@ -290,30 +294,41 @@ export async function createAdminOrder(input: AdminOrderInput): Promise<{ id: st
   const kg = Math.round(items.reduce((a, i) => a + i.kg * i.qty, 0) * 10) / 10;
   const shipping = input.shipping === null || input.shipping === undefined || String(input.shipping) === '' ? shippingFee(kg, settings.shipping) : Math.max(0, Math.round(Number(input.shipping)));
 
+  // Automatic promotion (unless switched off for this order), combined with a code the same way as checkout.
+  const promos = input.applyPromotion === false ? [] : await listShopPromotions();
+  const manual = Math.max(0, Math.round(Number(input.manualDiscount) || 0));
   let discountCode = '';
   let discount = 0;
+  let promoName = '';
+  let promoDiscount = 0;
   const wanted = normalizeCode(clean(input.discountCode, 40));
-  if (wanted && input.applyCodeDiscount === false) {
-    // Affiliate credit only: any existing code, no discount from it, no use counted.
-    const code = await getDiscount(wanted);
-    if (!code) return { error: th.errors.codeInvalid };
-    discountCode = code.code;
-    discount = Math.max(0, Math.min(subtotal, Math.round(Number(input.manualDiscount) || 0)));
-  } else if (wanted) {
+  if (wanted && input.applyCodeDiscount !== false) {
     const code = await getDiscount(wanted);
     const problem = codeProblem(code, subtotal);
     if (problem || !code) return { error: th.errors[problem ?? 'codeInvalid'] };
-    if (!(await redeemDiscount(code.code))) return { error: th.errors.codeUsedUp };
+    const split = splitDiscounts(promos, code, subtotal);
+    if (split.codeDiscount > 0 && !(await redeemDiscount(code.code))) return { error: th.errors.codeUsedUp };
     discountCode = code.code;
-    discount = discountFor(code, subtotal);
+    discount = split.codeDiscount;
+    promoName = split.promo?.name ?? '';
+    promoDiscount = split.promoDiscount;
   } else {
-    discount = Math.max(0, Math.min(subtotal, Math.round(Number(input.manualDiscount) || 0)));
+    if (wanted) {
+      // Affiliate credit only: any existing code, no discount from it, no use counted.
+      const code = await getDiscount(wanted);
+      if (!code) return { error: th.errors.codeInvalid };
+      discountCode = code.code;
+    }
+    const best = bestPromotion(promos, subtotal);
+    promoName = best?.promo.name ?? '';
+    promoDiscount = best?.discount ?? 0;
+    discount = Math.min(subtotal - promoDiscount, manual);
   }
 
   const source = ADMIN_SOURCES.includes(input.source) ? input.source : 'other';
   const { id, key } = await createOrder({
-    name, phone, email, address, note: clean(input.note, 500), customerId: null, items, subtotal, discountCode, discount, shipping,
-    total: subtotal - discount + shipping, kg, lang: 'th', source,
+    name, phone, email, address, note: clean(input.note, 500), customerId: null, items, subtotal, discountCode, discount, promoName, promoDiscount, shipping,
+    total: subtotal - promoDiscount - discount + shipping, kg, lang: 'th', source,
   });
   await moveStock(items, -1, 'ออร์เดอร์จากหลังบ้าน', id).catch((e) => console.error('[stock] deduct failed', id, e));
   if (input.paid) await setOrderStatus(id, 'ยืนยันแล้ว');
@@ -369,4 +384,51 @@ export async function saveStock(slug: string, changes: Record<string, number | n
   await setStock(slug, clean);
   revalidatePath('/admin/products');
   return { stock: (await listStock(slug))[slug] ?? {} };
+}
+
+/* ---------- Automatic promotions ---------- */
+
+export async function savePromotionAction(input: Promotion): Promise<{ error?: string }> {
+  await requireAdmin();
+  const name = String(input.name ?? '').trim().slice(0, 120);
+  if (!name) return { error: 'ใส่ชื่อโปรโมชั่น (ลูกค้าจะเห็นชื่อนี้)' };
+  const kind = input.kind === 'amount' ? 'amount' : 'percent';
+  const value = Math.round(Number(input.value) || 0);
+  if (kind === 'percent' && (value < 1 || value > 100)) return { error: 'ส่วนลดเป็นเปอร์เซ็นต์ต้องอยู่ระหว่าง 1-100' };
+  if (kind === 'amount' && value < 1) return { error: 'ใส่จำนวนเงินส่วนลด' };
+  const date = (v: string | null) => {
+    if (!v) return null;
+    const d = new Date(v);
+    return Number.isNaN(d.getTime()) ? undefined : d.toISOString();
+  };
+  const startsAt = date(input.startsAt);
+  const endsAt = date(input.endsAt);
+  if (startsAt === undefined || endsAt === undefined) return { error: 'วันที่ไม่ถูกต้อง' };
+  if (startsAt && endsAt && endsAt < startsAt) return { error: 'วันสิ้นสุดต้องอยู่หลังวันเริ่ม' };
+  const maxDiscount = input.maxDiscount === null || input.maxDiscount === undefined || String(input.maxDiscount) === '' ? null : Math.max(1, Math.round(Number(input.maxDiscount)));
+  await savePromotion({
+    ...input,
+    id: input.id || crypto.randomUUID(),
+    name,
+    nameEn: String(input.nameEn ?? '').trim().slice(0, 120),
+    active: !!input.active,
+    startsAt,
+    endsAt,
+    minSubtotal: Math.max(0, Math.round(Number(input.minSubtotal) || 0)),
+    kind,
+    value,
+    maxDiscount: kind === 'percent' ? maxDiscount : null,
+    stackable: !!input.stackable,
+    note: String(input.note ?? '').trim().slice(0, 300),
+  });
+  refreshStore();
+  revalidatePath('/admin/promotions');
+  return {};
+}
+
+export async function removePromotion(id: string) {
+  await requireAdmin();
+  await deletePromotion(id);
+  refreshStore();
+  revalidatePath('/admin/promotions');
 }

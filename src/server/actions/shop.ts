@@ -9,6 +9,8 @@ import { shippingFee } from '../../lib/shipping';
 import { codeProblem, discountFor, normalizeCode, type DiscountRule } from '../../lib/discount';
 import { getDiscount, redeemDiscount, releaseDiscount } from '../discounts';
 import { moveStock } from '../stock';
+import { listShopPromotions } from '../promotions';
+import { splitDiscounts } from '../../lib/promotions';
 import type { Dict } from '../../i18n/th';
 import type { Order, OrderItem } from '../../lib/types';
 import { allowAttempt, isEmail, isPhone, lookupCustomer, normalizeEmail, normalizePhone, recordCustomer, verifiedAddress, type CustomerAddress, type Lookup } from '../customers';
@@ -81,23 +83,31 @@ export async function placeOrder(input: CheckoutInput): Promise<Result<{ id: str
   const shipping = shippingFee(kg, settings.shipping);
 
   // Discount: re-checked against the server's own subtotal, and one use is counted before the order is saved.
+  // An automatic promotion may apply too; splitDiscounts combines them exactly as the checkout showed.
   let discountCode = '';
   let discount = 0;
+  const promotions = await listShopPromotions();
   const wanted = normalizeCode(clean(input.discountCode, 40));
+  const code = wanted ? await getDiscount(wanted) : null;
   if (wanted) {
-    const code = await getDiscount(wanted);
     const problem = codeProblem(code, subtotal);
     if (problem || !code) return { ok: false, error: problem ?? 'codeInvalid' };
-    if (!(await redeemDiscount(code.code))) return { ok: false, error: 'codeUsedUp' };
-    discountCode = code.code;
-    discount = discountFor(code, subtotal);
   }
+  const split = splitDiscounts(promotions, code, subtotal);
+  if (code) {
+    // Still credited to the code's affiliate when the promotion won; a use is only counted when it gave a discount.
+    if (split.codeDiscount > 0 && !(await redeemDiscount(code.code))) return { ok: false, error: 'codeUsedUp' };
+    discountCode = code.code;
+    discount = split.codeDiscount;
+  }
+  const promoName = split.promo?.name ?? '';
+  const promoDiscount = split.promoDiscount;
   const old = { phone: clean(input.oldPhone, 40) || undefined, email: clean(input.oldEmail, 200) || undefined };
   let placed: { id: string; key: string };
   try {
-    placed = await createOrder({ name, phone, email, address, note: clean(input.note), customerId: null, items, subtotal, discountCode, discount, shipping, total: subtotal - discount + shipping, kg, lang: input.lang === 'en' ? 'en' : 'th' });
+    placed = await createOrder({ name, phone, email, address, note: clean(input.note), customerId: null, items, subtotal, discountCode, discount, promoName, promoDiscount, shipping, total: subtotal - promoDiscount - discount + shipping, kg, lang: input.lang === 'en' ? 'en' : 'th' });
   } catch (e) {
-    if (discountCode) await releaseDiscount(discountCode).catch(() => {});
+    if (discountCode && discount > 0) await releaseDiscount(discountCode).catch(() => {});
     throw e;
   }
   const { id, key } = placed;
