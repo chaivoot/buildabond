@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { SOCIAL } from '../data/social';
 import { css } from '../data/style';
 import { useI18n } from '../i18n/LocaleProvider';
@@ -8,6 +9,9 @@ import { useI18n } from '../i18n/LocaleProvider';
 export function SiteFooter() {
   const { t } = useI18n();
   const f = t.footer;
+  // The credit links out from the home page only; elsewhere it's plain text.
+  const path = usePathname() ?? '/';
+  const isHome = (path.replace(/^\/(en|th)(?=\/|$)/, '') || '/') === '/';
   return (
     <footer className="on-dark">
       <div className="container" style={{ paddingTop: 72, paddingBottom: 40, paddingInline: 20 }}>
@@ -41,9 +45,13 @@ export function SiteFooter() {
           {/* Kept on one line so the name never splits mid-word on narrow screens. */}
           <span style={{ whiteSpace: 'nowrap' }}>
             · {f.credit}{' '}
-            <a href="https://dogsanook.com" target="_blank" rel="noopener" style={{ color: 'inherit', textDecoration: 'none', cursor: 'text' }}>
-              หมาสนุก
-            </a>
+            {isHome ? (
+              <a href="https://dogsanook.com" target="_blank" rel="noopener" style={{ color: 'inherit', textDecoration: 'none', cursor: 'text' }}>
+                หมาสนุก
+              </a>
+            ) : (
+              'หมาสนุก'
+            )}
           </span>
         </p>
       </div>
