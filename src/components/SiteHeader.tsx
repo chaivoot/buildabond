@@ -2,8 +2,9 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import type { ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useCart } from '../context/CartContext';
+import { ACTIVITY_SECTIONS } from '../data/activities';
 import { LANG_COOKIE } from '../i18n/config';
 import { useI18n } from '../i18n/LocaleProvider';
 import { BagIcon } from './Icons';
@@ -25,28 +26,74 @@ export function LangToggle() {
   );
 }
 
+type MenuId = 'activities' | 'shop';
+interface MenuLink { to: string; label: string; sub: string; active: boolean }
+
 /**
- * The storefront header, the same on every page: logo, language, cart and the category bar.
+ * The storefront header, the same on every page: logo, language, cart and the main menu.
+ * The menu has two dropdowns (Activities, Shop) plus For Business and Track. The dropdown panel sits
+ * below the menu bar (not inside it) because the bar scrolls sideways on phones and would clip it.
  * It stays at the top while scrolling (height: --header-full in global.css).
  * `extra` adds a page-specific action next to the cart (e.g. "Contact sales").
- * `activeCat` highlights a category link (the shop page passes its current filter).
+ * `activeCat` highlights a shop category (the shop page passes its current filter).
  */
 export function SiteHeader({ extra, activeCat }: { extra?: ReactNode; activeCat?: string } = {}) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
+  const n = t.nav;
   const { count, openDrawer } = useCart();
-  const path = usePathname();
+  const path = usePathname() ?? '/';
   // Middleware serves /th/... and /en/... behind clean URLs; ignore an explicit prefix when matching.
   const current = path.replace(/^\/(en|th)(?=\/|$)/, '') || '/';
-  const nav = [
-    { to: '/shop?cat=sb', label: 'Strength & Balance', active: activeCat === 'sb' },
-    { to: '/shop?cat=play', label: 'Tug & Interactive Toys', active: activeCat === 'play' },
-    { to: '/custom', label: t.common.navCustom, active: current === '/custom' },
-    { to: '/business', label: t.common.navBusiness, active: current === '/business' },
-    { to: '/track', label: t.common.navTrack, active: current === '/track' },
-  ];
+  const [open, setOpen] = useState<MenuId | null>(null);
+  const ref = useRef<HTMLElement>(null);
+
+  // Close on navigation, outside click and Escape.
+  useEffect(() => setOpen(null), [path, activeCat]);
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(null);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setOpen(null);
+        ref.current?.querySelector<HTMLButtonElement>(`[aria-controls="menu-${open}"]`)?.focus();
+      }
+    };
+    document.addEventListener('pointerdown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+
+  const menus: Record<MenuId, { title: string; sub: string; all: { to: string; label: string }; links: MenuLink[]; active: boolean }> = {
+    activities: {
+      title: n.activitiesTitle,
+      sub: n.activitiesSub,
+      all: { to: '/activities', label: n.allActivities },
+      links: ACTIVITY_SECTIONS.map((s) => ({ to: `/activities/${s.id}`, label: s.label, sub: lang === 'th' ? s.th : s.en, active: current.startsWith(`/activities/${s.id}`) })),
+      active: current === '/activities' || current.startsWith('/activities/'),
+    },
+    shop: {
+      title: n.shop,
+      sub: n.shopSub,
+      all: { to: '/shop', label: n.allProducts },
+      links: [
+        { to: '/shop?cat=sb', label: 'Fitness Equipments', sub: n.fitness, active: activeCat === 'sb' },
+        { to: '/shop?cat=play', label: 'Tug & Interactive Toys', sub: n.toys, active: activeCat === 'play' },
+        { to: '/shop?cat=other', label: 'Others', sub: n.other, active: activeCat === 'other' },
+        { to: '/custom', label: 'Customised Size', sub: n.custom, active: current === '/custom' },
+      ],
+      active: current === '/shop' || current === '/custom' || current.startsWith('/products/'),
+    },
+  };
+  const menu = open ? menus[open] : null;
+  const toggle = (id: MenuId) => setOpen((o) => (o === id ? null : id));
 
   return (
-    <header className="site-header">
+    <header className="site-header" ref={ref}>
       <div className="container site-header__bar">
         <Logo />
         <LangToggle />
@@ -56,13 +103,45 @@ export function SiteHeader({ extra, activeCat }: { extra?: ReactNode; activeCat?
           {count > 0 && <span className="site-header__badge">{count}</span>}
         </button>
       </div>
-      <nav aria-label={t.common.categoriesNav} className="container site-header__nav">
-        {nav.map((n) => (
-          <Link key={n.to} href={n.to} aria-current={n.active ? 'page' : undefined}>
-            {n.label}
-          </Link>
+      <nav aria-label={n.main} className="container site-header__nav">
+        {(['activities', 'shop'] as const).map((id) => (
+          <button
+            key={id}
+            type="button"
+            className="site-header__menu-btn"
+            aria-expanded={open === id}
+            aria-controls={`menu-${id}`}
+            data-active={menus[id].active}
+            onClick={() => toggle(id)}
+          >
+            {id === 'activities' ? n.activities : n.shop}
+            <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M1.5 3.5 5 7l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.5" /></svg>
+          </button>
         ))}
+        <Link href="/business" aria-current={current === '/business' ? 'page' : undefined}>{t.common.navBusiness}</Link>
+        <Link href="/track" aria-current={current === '/track' ? 'page' : undefined}>{t.common.navTrack}</Link>
       </nav>
+      {menu && open && (
+        <div id={`menu-${open}`} className="site-header__panel">
+          <div className="container site-header__panel-inner">
+            <div className="site-header__panel-head">
+              <p className="site-header__panel-title">{menu.title}</p>
+              <p className="small">{menu.sub}</p>
+              <Link href={menu.all.to} className="site-header__panel-all" onClick={() => setOpen(null)}>{menu.all.label} →</Link>
+            </div>
+            <ul className="site-header__panel-links">
+              {menu.links.map((l) => (
+                <li key={l.to}>
+                  <Link href={l.to} aria-current={l.active ? 'page' : undefined} onClick={() => setOpen(null)}>
+                    <span lang="en">{l.label}</span>
+                    <small>{l.sub}</small>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      )}
     </header>
   );
 }

@@ -70,6 +70,7 @@ export function ShopPage({ cat, products }: { cat: ShopFilter | 'all'; products:
           </label>
         </div>
 
+        {list.length === 0 && <p className="muted shop-empty">{s.empty}</p>}
         {sections ? (
           sections.map(({ c, items }) => (
             <section key={c} aria-labelledby={`shop-sec-${c}`}>

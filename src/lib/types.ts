@@ -1,6 +1,6 @@
 /** Shared shapes used by the storefront, the admin and the database layer. */
 
-export type CategoryId = 'sb' | 'ip' | 'tug';
+export type CategoryId = 'sb' | 'ip' | 'tug' | 'other';
 
 export interface ColorOption {
   /** Short chip label, e.g. "ฟ้า" */
@@ -241,6 +241,26 @@ export interface Promotion {
   stackable: boolean;
   note: string;
   createdAt: string;
+}
+
+/** An article under Activities with your dogs, written in the admin. */
+export interface Article {
+  id: string;
+  section: import('../data/activities').ActivitySection;
+  /** URL part, e.g. "first-week-of-place-training" */
+  slug: string;
+  title: string;
+  titleEn: string;
+  /** One or two lines for cards and link previews. */
+  excerpt: string;
+  excerptEn: string;
+  cover: string;
+  /** Simple formatting: ## heading, - list, ![alt](image), a YouTube link on its own line, **bold**, [text](link). */
+  body: string;
+  bodyEn: string;
+  published: boolean;
+  publishedAt: string;
+  updatedAt: string;
 }
 
 export type RequestKind = 'custom' | 'business';

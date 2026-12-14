@@ -14,3 +14,5 @@
 @media (min-width: 680px) { .shop-custom__body { padding: 28px 32px; } }
 
 .shop-section-title { margin-top: 32px; font-family: var(--font-display); font-weight: 400; font-size: 22px; }
+
+.shop-empty { margin-top: 32px; padding: 40px 20px; text-align: center; border: 1px dashed var(--line-strong); border-radius: 18px; font-size: 15px; }

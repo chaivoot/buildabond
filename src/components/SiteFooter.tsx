@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { ACTIVITY_SECTIONS } from '../data/activities';
 import { SOCIAL } from '../data/social';
 import { css } from '../data/style';
 import { useI18n } from '../i18n/LocaleProvider';
@@ -23,9 +24,14 @@ export function SiteFooter() {
         <div className="auto-grid footer-cols" style={css({ '--min': '150px', '--gap': '28px', marginTop: 48, fontSize: 15 })}>
           <div className="footer-col">
             <p>{f.products}</p>
-            <Link href="/shop?cat=sb">Strength &amp; Balance</Link>
+            <Link href="/shop?cat=sb">Fitness Equipments</Link>
             <Link href="/shop?cat=play">Tug &amp; Interactive Toys</Link>
-            <Link href="/custom">{f.customSize}</Link>
+            <Link href="/shop?cat=other">Others</Link>
+            <Link href="/custom">Customised Size</Link>
+          </div>
+          <div className="footer-col">
+            <p>{f.activities}</p>
+            {ACTIVITY_SECTIONS.map((s) => <Link key={s.id} href={`/activities/${s.id}`}>{s.label}</Link>)}
           </div>
           <div className="footer-col">
             <p>{f.help}</p>
