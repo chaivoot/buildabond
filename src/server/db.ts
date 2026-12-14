@@ -142,6 +142,21 @@ const SCHEMA = [
   `ALTER TABLE orders ADD COLUMN IF NOT EXISTS source text NOT NULL DEFAULT 'web'`,
   `ALTER TABLE orders ADD COLUMN IF NOT EXISTS promo_name text NOT NULL DEFAULT ''`,
   `ALTER TABLE orders ADD COLUMN IF NOT EXISTS promo_discount integer NOT NULL DEFAULT 0`,
+  `CREATE TABLE IF NOT EXISTS articles (
+    id text PRIMARY KEY,
+    section text NOT NULL,
+    slug text NOT NULL UNIQUE,
+    title text NOT NULL,
+    title_en text NOT NULL DEFAULT '',
+    excerpt text NOT NULL DEFAULT '',
+    excerpt_en text NOT NULL DEFAULT '',
+    cover text NOT NULL DEFAULT '',
+    body text NOT NULL DEFAULT '',
+    body_en text NOT NULL DEFAULT '',
+    published boolean NOT NULL DEFAULT false,
+    published_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now()
+  )`,
   `CREATE TABLE IF NOT EXISTS promotions (
     id text PRIMARY KEY,
     name text NOT NULL,

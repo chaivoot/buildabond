@@ -5,6 +5,7 @@ import { SIZES } from '../data/sizes';
 import Link from 'next/link';
 import { BrainIcon, HeartIcon, StrengthIcon } from '../components/Icons';
 import { SiteHeader } from '../components/SiteHeader';
+import { ACTIVITY_SECTIONS } from '../data/activities';
 import { img } from '../data/images';
 import { SOCIAL } from '../data/social';
 import { css } from '../data/style';
@@ -14,10 +15,12 @@ import './HomePage.css';
 const BENEFIT_ICONS = [<StrengthIcon key="s" />, <BrainIcon key="b" />, <HeartIcon key="h" />];
 
 const CATEGORY_CARDS = [
-  { to: '/shop?cat=sb', bg: 'var(--sky-tint)', img: img.dogsOnBoxes, title: 'Strength & Balance' },
-  { to: '/shop?cat=play', bg: 'var(--orange-tint)', img: img.beagleFlirt, title: 'Interactive Play' },
-  { to: '/shop?cat=play', bg: 'var(--sand)', img: img.sheepskinBungee, title: 'Tug Toys', cutout: true },
+  { to: '/shop?cat=sb', bg: 'var(--sky-tint)', img: img.dogsOnBoxes, title: 'Fitness Equipments' },
+  { to: '/shop?cat=play', bg: 'var(--orange-tint)', img: img.beagleFlirt, title: 'Tug & Interactive Toys' },
+  { to: '/custom', bg: 'var(--sand)', img: img.jumpBox, title: 'Customised Size', cutout: false },
 ];
+
+const ACTIVITY_TONES = ['tag--orange', 'tag--sky', 'tag--sand'];
 
 const TRAINING = [
   { n: '01', tone: 'tag--sky', title: 'Obedience Training' },
@@ -29,8 +32,9 @@ const TRAINING = [
 const UGC = [img.customer1, img.placeBoard, img.jumpBox, img.dogsOnBoxes, img.beagleFlirt, img.cockerOctBox];
 
 export function HomePage() {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const h = t.home;
+  const a = t.activities;
   return (
     <>
       <SiteHeader />
@@ -86,6 +90,25 @@ export function HomePage() {
                     {h.categories[i].from} <span>{t.common.viewProducts}</span>
                   </p>
                 </div>
+              </Link>
+            ))}
+          </div>
+        </section>
+
+        <section className="container home-pad" style={{ paddingTop: 8, paddingBottom: 88 }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12 }}>
+            <div>
+              <h2 className="title" lang="en">{a.title}</h2>
+              <p className="body" style={{ marginTop: 8 }}>{lang === 'th' ? a.sub : a.lead}</p>
+            </div>
+            <Link href="/activities" style={{ fontSize: 15, fontWeight: 500 }}>{a.viewAll} →</Link>
+          </div>
+          <div className="auto-grid" style={css({ '--min': '260px', marginTop: 28 })}>
+            {ACTIVITY_SECTIONS.map((s, i) => (
+              <Link key={s.id} href={`/activities/${s.id}`} className="outline-card home-activity">
+                <span className={`tag ${ACTIVITY_TONES[i]}`} style={{ letterSpacing: '0.06em' }}>0{i + 1}</span>
+                <h3 className="num-display" lang="en" style={{ marginTop: 4, fontWeight: 400, fontSize: 24 }}>{s.label}</h3>
+                <p className="body">{lang === 'th' ? s.th : s.en}</p>
               </Link>
             ))}
           </div>

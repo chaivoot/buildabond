@@ -6,7 +6,7 @@ const MAX_BYTES = 4 * 1024 * 1024;
  * Uses Vercel Blob when BLOB_READ_WRITE_TOKEN is set (connect a Blob store in Vercel → Storage);
  * otherwise falls back to an inline data: URL stored in the database.
  */
-export async function storeImage(file: File, folder: 'products' | 'slips'): Promise<string> {
+export async function storeImage(file: File, folder: 'products' | 'slips' | 'articles'): Promise<string> {
   if (!file || file.size === 0) throw new Error('noFile');
   if (!file.type.startsWith('image/')) throw new Error('fileType');
   if (file.size > MAX_BYTES) throw new Error('fileSize');

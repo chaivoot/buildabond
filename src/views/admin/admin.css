@@ -207,3 +207,15 @@
   .admin-report__cards { grid-template-columns: 1fr 1fr; }
   .admin-report__cards p { font-size: 22px; }
 }
+
+/* ---------- Article editor ---------- */
+.admin-editor__bar { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 6px; }
+.admin-editor__bar button, .admin-editor__file {
+  height: 38px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--white);
+  font-size: 13px; color: var(--ink); display: inline-flex; align-items: center; gap: 4px; cursor: pointer;
+}
+.admin-editor__bar button:hover, .admin-editor__file:hover { background: var(--sand-2); }
+.admin-editor__preview { margin-left: auto; }
+.admin-editor__preview[aria-pressed='true'] { background: var(--ink) !important; color: var(--white) !important; border-color: var(--ink) !important; }
+.admin-editor__text { margin-top: 10px; width: 100%; min-height: 420px; height: auto; padding: 14px; font-size: 15px; line-height: 1.7; resize: vertical; font-family: inherit; }
+.admin-editor__preview-box { margin-top: 10px; min-height: 420px; padding: 4px 20px 24px; border: 1px solid var(--line); border-radius: 12px; background: var(--white); max-width: 760px; }

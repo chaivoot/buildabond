@@ -37,3 +37,6 @@
 .bridge__board { width: 92%; height: 18px; border-radius: 6px; background: var(--sky); box-shadow: 0 6px 0 #d2ae7e; }
 .bridge__legs { width: 92%; display: flex; justify-content: space-between; margin-top: 6px; }
 .bridge__legs div { width: 30%; height: 64px; background: #d2ae7e; border-radius: 4px; border-top: 8px solid var(--orange); }
+
+.home-activity { color: var(--ink); text-decoration: none; transition: border-color 0.15s; }
+.home-activity:hover { color: var(--ink); border-color: var(--ink); }

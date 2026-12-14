@@ -31,6 +31,10 @@ import { deleteProduct, getProduct, upsertProduct } from '../products';
 import { setRequestStatus } from '../requests';
 import { saveSettings } from '../settings';
 import { storeImage } from '../upload';
+import { getArticleBySlug, removeArticleRow, saveArticle } from '../articles';
+import { isActivitySection } from '../../data/activities';
+import { slugify } from '../../lib/slug';
+import type { Article } from '../../lib/types';
 
 async function requireAdmin() {
   const jar = await cookies();
@@ -446,4 +450,49 @@ export async function removePromotion(id: string) {
   await deletePromotion(id);
   refreshStore();
   revalidatePath('/admin/promotions');
+}
+
+/* ---------- Activities (articles) ---------- */
+
+export async function uploadArticleImage(form: FormData): Promise<{ url?: string; error?: string }> {
+  await requireAdmin();
+  try {
+    return { url: await storeImage(form.get('file') as File, 'articles') };
+  } catch (e) {
+    const code = e instanceof Error ? (e.message as keyof typeof th.errors) : 'uploadFailed';
+    return { error: th.errors[code] ?? th.errors.uploadFailed };
+  }
+}
+
+export async function saveArticleAction(input: Article): Promise<{ id?: string; slug?: string; error?: string }> {
+  await requireAdmin();
+  if (!isActivitySection(input.section)) return { error: 'เลือกหมวดกิจกรรม' };
+  const title = input.title.trim();
+  if (!title) return { error: 'ใส่หัวข้อบทความ (ภาษาไทย)' };
+  const id = input.id || `art_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+  const slug = slugify(input.slug) || slugify(input.titleEn) || id.replace(/_/g, '-');
+  const taken = await getArticleBySlug(slug);
+  if (taken && taken.id !== id) return { error: `ลิงก์ "${slug}" ซ้ำกับบทความ "${taken.title}" เปลี่ยนลิงก์ใหม่` };
+  const when = new Date(input.publishedAt);
+  await saveArticle({
+    ...input,
+    id,
+    slug,
+    title,
+    titleEn: input.titleEn.trim(),
+    excerpt: input.excerpt.trim(),
+    excerptEn: input.excerptEn.trim(),
+    cover: input.cover.trim(),
+    publishedAt: Number.isNaN(when.getTime()) ? new Date().toISOString() : when.toISOString(),
+  });
+  refreshStore();
+  revalidatePath('/admin/activities');
+  return { id, slug };
+}
+
+export async function removeArticle(id: string) {
+  await requireAdmin();
+  await removeArticleRow(id);
+  refreshStore();
+  revalidatePath('/admin/activities');
 }
