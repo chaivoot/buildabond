@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { isLocale, LANG_COOKIE, type Locale } from './i18n/config';
 import { SESSION_COOKIE, verifySessionToken } from './lib/auth';
+import { cleanRef, REF_COOKIE, REF_DAYS } from './lib/referral';
 
 const YEAR = 60 * 60 * 24 * 365;
 
@@ -28,11 +29,18 @@ export async function middleware(req: NextRequest) {
   const cookie = req.cookies.get(LANG_COOKIE)?.value;
   const first = pathname.split('/')[1];
 
+  // Referral link (?ref=CODE): remember the code for checkout.
+  const ref = cleanRef(req.nextUrl.searchParams.get('ref'));
+  const keepRef = (res: NextResponse) => {
+    if (ref) res.cookies.set(REF_COOKIE, ref, { path: '/', maxAge: REF_DAYS * 24 * 3600, sameSite: 'lax' });
+    return res;
+  };
+
   // Explicit /en/... or /th/... (search engines, hreflang links): serve it and remember the choice.
   if (isLocale(first)) {
     const res = NextResponse.next();
     if (cookie !== first) res.cookies.set(LANG_COOKIE, first, { path: '/', maxAge: YEAR, sameSite: 'lax' });
-    return res;
+    return keepRef(res);
   }
 
   // Everything else keeps its clean URL and is served from the prebuilt page for the visitor's language.
@@ -41,7 +49,7 @@ export async function middleware(req: NextRequest) {
   url.pathname = `/${lang}${pathname === '/' ? '' : pathname}`;
   const res = NextResponse.rewrite(url);
   if (cookie !== lang) res.cookies.set(LANG_COOKIE, lang, { path: '/', maxAge: YEAR, sameSite: 'lax' });
-  return res;
+  return keepRef(res);
 }
 
 export const config = {
