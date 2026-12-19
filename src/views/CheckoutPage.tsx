@@ -13,6 +13,7 @@ import { itemName, itemOptions } from '../lib/cartItem';
 import { isThaiPhone, normalizePhone } from '../lib/phone';
 import { provinceOptions } from '../lib/provinces';
 import { loadCustomer, saveCustomer, type SavedCustomer } from '../lib/savedCustomer';
+import { readRefCookie } from '../lib/referral';
 import { checkDiscountCode, confirmCustomerChange, findReturningCustomer, placeOrder } from '../server/actions/shop';
 import { discountLabel, type DiscountRule } from '../lib/discount';
 import { applyPromotions } from '../lib/promotions';
@@ -70,6 +71,20 @@ export function CheckoutPage() {
     if (res.ok) { setRule(res.rule); setCodeInput(''); }
     else { setRule(null); setCodeError(t.errors[res.error]); }
   };
+
+  // Referral link: apply the saved code once, when the cart is ready. If it can't apply yet
+  // (e.g. below its minimum), leave it in the box so the customer can try again.
+  const refTried = useRef(false);
+  useEffect(() => {
+    if (!loaded || empty || refTried.current || rule) return;
+    const ref = readRefCookie();
+    if (!ref) return;
+    refTried.current = true;
+    checkDiscountCode(ref, cartLines())
+      .then((res) => (res.ok ? setRule(res.rule) : res.error === 'codeMinSubtotal' && setCodeInput(ref)))
+      .catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loaded, empty]);
 
   const set = (k: keyof Form, v: string) => setForm((f) => ({ ...f, [k]: v }));
   const fillAddress = (a: Partial<Form>) => setForm((f) => ({ ...f, ...a }));

@@ -9,6 +9,9 @@ import type { CodeOrder, DiscountCode } from '../../lib/types';
 import { DiscountReport } from './DiscountReport';
 import { removeDiscountCode, saveDiscountCode } from '../../server/actions/admin';
 
+/** Shareable link that applies the code at checkout (see lib/referral.ts). */
+const refLink = (code: string) => `https://www.build-a-bond.com/?ref=${encodeURIComponent(code.trim().toUpperCase())}`;
+
 const EMPTY: DiscountCode = {
   code: '', kind: 'percent', value: 5, active: true, minSubtotal: 0, maxUses: null, usedCount: 0, expiresAt: null, note: '', affiliate: '', commissionPercent: 0, commissionTiers: [], commissionTierMode: 'whole', createdAt: '',
 };
@@ -30,6 +33,7 @@ export function DiscountsAdmin({ codes, orders }: { codes: DiscountCode[]; order
   const router = useRouter();
   const [view, setView] = useState<'codes' | 'report'>('codes');
   const [editing, setEditing] = useState<{ code: DiscountCode; previous: string | null } | null>(null);
+  const [copied, setCopied] = useState('');
   const [error, setError] = useState('');
   const [pending, start] = useTransition();
   const [sample, setSample] = useState(25000);
@@ -69,6 +73,11 @@ export function DiscountsAdmin({ codes, orders }: { codes: DiscountCode[]; order
             <label className="field">โค้ด
               <span className="field__hint">A-Z, 0-9, - หรือ _ · ลูกค้าพิมพ์ตัวเล็กก็ได้</span>
               <input className="input" value={e.code} onChange={(ev) => patch({ code: ev.target.value.toUpperCase() })} placeholder="เช่น MOMMAM" style={{ textTransform: 'uppercase' }} />
+              {e.code && (
+                <span className="field__hint" style={{ overflowWrap: 'anywhere' }}>
+                  ลิงก์แนะนำ: {refLink(e.code)} · ต่อท้ายลิงก์หน้าไหนก็ได้ด้วย ?ref={e.code.trim()} ลูกค้ากดแล้วระบบใส่โค้ดให้ตอนชำระเงิน (จำไว้ 30 วัน)
+                </span>
+              )}
             </label>
             <label className="field">ประเภทส่วนลด
               <span className="field__hint">ลดเป็นเปอร์เซ็นต์ หรือเป็นจำนวนเงิน</span>
@@ -203,6 +212,11 @@ export function DiscountsAdmin({ codes, orders }: { codes: DiscountCode[]; order
                   <td>
                     <span style={{ fontWeight: 600, letterSpacing: '0.04em' }}>{c.code}</span>
                     {c.note && <><br /><span className="small">{c.note}</span></>}
+                    <br />
+                    <button type="button" className="text-btn text-btn--link small" title="ลิงก์แนะนำ: ลูกค้ากดแล้วระบบใส่โค้ดนี้ให้ตอนชำระเงิน (จำไว้ 30 วัน)"
+                      onClick={() => { navigator.clipboard?.writeText(refLink(c.code)); setCopied(c.code); setTimeout(() => setCopied(''), 2000); }}>
+                      {copied === c.code ? 'คัดลอกลิงก์แล้ว ✓' : 'คัดลอกลิงก์แนะนำ'}
+                    </button>
                   </td>
                   <td>{discountLabel(c)}</td>
                   <td>{c.usedCount}{c.maxUses !== null ? ` / ${c.maxUses}` : ''} ครั้ง</td>

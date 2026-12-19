@@ -349,6 +349,12 @@ async function migrate(d: Driver) {
   await once(d, 'migration:discount-mommam-1', async () => {
     await d.query(`INSERT INTO discount_codes (code, kind, value, note) VALUES ('MOMMAM', 'percent', 5, 'โค้ดแรกของร้าน') ON CONFLICT (code) DO NOTHING`);
   });
+  // Partner shop dogsanook.com: 5% off for its customers, 10% commission. Left alone if it already exists.
+  await once(d, 'migration:discount-dogsanook-1', async () => {
+    await d.query(
+      `INSERT INTO discount_codes (code, kind, value, note, affiliate, commission_percent) VALUES ('DOGSANOOK', 'percent', 5, 'ลิงก์จากเว็บ dogsanook.com (?ref=DOGSANOOK)', 'หมาสนุก dogsanook.com', 10) ON CONFLICT (code) DO NOTHING`,
+    );
+  });
   await once(d, 'migration:en-1', async () => {
     for (const [slug, en] of Object.entries(SEED_EN)) {
       await d.query(`UPDATE products SET en = $2 WHERE slug = $1 AND en = '{}'::jsonb`, [slug, json(en)]);
