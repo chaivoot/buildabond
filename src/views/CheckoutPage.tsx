@@ -342,7 +342,7 @@ export function CheckoutPage() {
               {rule ? (
                 <>
                   <p className="checkout-code__applied">
-                    <span>{discount > 0 ? c.codeApplied(rule.code, discountLabel(rule)) : split.codeNote === 'cartPromo' ? t.cart.codeCartPromo : split.codeNote === 'allCombo' ? t.cart.codeAllCombo : c.codeBelowMin(baht(rule.minSubtotal))}</span>
+                    <span>{rule.value === 0 ? c.codeNoDiscount(rule.code) : discount > 0 ? c.codeApplied(rule.code, discountLabel(rule)) : split.codeNote === 'cartPromo' ? t.cart.codeCartPromo : split.codeNote === 'allCombo' ? t.cart.codeAllCombo : c.codeBelowMin(baht(rule.minSubtotal))}</span>
                     <button type="button" className="text-btn text-btn--link" onClick={() => setRule(null)}>{c.codeRemove}</button>
                   </p>
                   {discount > 0 && split.applied.length > 0 && <p className="small" style={{ marginTop: 6 }}>{t.cart.codeNormalOnly}</p>}

@@ -309,6 +309,7 @@ export const en: Dict = {
     codeChecking: 'Checking…',
     codeRemove: 'Remove',
     codeApplied: (code, off) => `${code} applied: ${off} off`,
+    codeNoDiscount: (code) => `Referral code ${code} added`,
     discountRow: (code) => `Discount (${code})`,
     codeBelowMin: (min) => `This code works on orders of ${min} or more`,
     amountDue: 'Amount to pay',

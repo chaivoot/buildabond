@@ -203,6 +203,7 @@ const SCHEMA = [
   `ALTER TABLE discount_codes ADD COLUMN IF NOT EXISTS commission_percent real NOT NULL DEFAULT 0`,
   `ALTER TABLE discount_codes ADD COLUMN IF NOT EXISTS commission_tiers jsonb NOT NULL DEFAULT '[]'`,
   `ALTER TABLE discount_codes ADD COLUMN IF NOT EXISTS commission_tier_mode text NOT NULL DEFAULT 'whole'`,
+  `ALTER TABLE discount_codes ADD COLUMN IF NOT EXISTS partner_key text NOT NULL DEFAULT ''`,
   `CREATE INDEX IF NOT EXISTS orders_discount_code ON orders (discount_code) WHERE discount_code <> ''`,
   `ALTER TABLE products ADD COLUMN IF NOT EXISTS en jsonb NOT NULL DEFAULT '{}'`,
   `ALTER TABLE orders ADD COLUMN IF NOT EXISTS email text NOT NULL DEFAULT ''`,
@@ -353,6 +354,12 @@ async function migrate(d: Driver) {
   await once(d, 'migration:discount-dogsanook-1', async () => {
     await d.query(
       `INSERT INTO discount_codes (code, kind, value, note, affiliate, commission_percent) VALUES ('DOGSANOOK', 'percent', 5, 'ลิงก์จากเว็บ dogsanook.com (?ref=DOGSANOOK)', 'หมาสนุก dogsanook.com', 10) ON CONFLICT (code) DO NOTHING`,
+    );
+  });
+  // Partner FORCEFREE: 5% off for customers + 5% commission (10% in all). Left alone if it already exists.
+  await once(d, 'migration:discount-forcefree-1', async () => {
+    await d.query(
+      `INSERT INTO discount_codes (code, kind, value, note, affiliate, commission_percent) VALUES ('FORCEFREE', 'percent', 5, 'Partner: ลูกค้าลด 5% + ค่าคอม 5% (รวม 10%)', 'FORCEFREE', 5) ON CONFLICT (code) DO NOTHING`,
     );
   });
   await once(d, 'migration:en-1', async () => {

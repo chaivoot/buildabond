@@ -7,7 +7,7 @@ import { codeProblem, discountLabel } from '../../lib/discount';
 import { commissionFor, commissionSummary } from '../../lib/commission';
 import type { CodeOrder, DiscountCode } from '../../lib/types';
 import { DiscountReport } from './DiscountReport';
-import { removeDiscountCode, saveDiscountCode } from '../../server/actions/admin';
+import { partnerPageAction, removeDiscountCode, saveDiscountCode } from '../../server/actions/admin';
 
 /** Shareable link that applies the code at checkout (see lib/referral.ts). */
 const refLink = (code: string) => `https://www.build-a-bond.com/?ref=${encodeURIComponent(code.trim().toUpperCase())}`;
@@ -34,6 +34,15 @@ export function DiscountsAdmin({ codes, orders }: { codes: DiscountCode[]; order
   const [view, setView] = useState<'codes' | 'report'>('codes');
   const [editing, setEditing] = useState<{ code: DiscountCode; previous: string | null } | null>(null);
   const [copied, setCopied] = useState('');
+  const partnerPage = (code: string, renew: boolean) =>
+    start(async () => {
+      const res = await partnerPageAction(code, renew).catch((err: Error) => ({ error: err.message, path: undefined }));
+      if (!res.path) return alert(res.error ?? 'ไม่สำเร็จ');
+      await navigator.clipboard?.writeText(`${location.origin}${res.path}`).catch(() => {});
+      setCopied(`p:${code}`);
+      setTimeout(() => setCopied(''), 2500);
+      router.refresh();
+    });
   const [error, setError] = useState('');
   const [pending, start] = useTransition();
   const [sample, setSample] = useState(25000);
@@ -87,8 +96,8 @@ export function DiscountsAdmin({ codes, orders }: { codes: DiscountCode[]; order
               </select>
             </label>
             <label className="field">{e.kind === 'percent' ? 'ลดกี่ %' : 'ลดกี่บาท'}
-              <span className="field__hint">{e.kind === 'percent' ? '1-100 ปัดเศษสตางค์ลง' : 'ไม่เกินยอดสินค้า'}</span>
-              <input className="input" type="number" min={1} max={e.kind === 'percent' ? 100 : undefined} value={e.value} onChange={(ev) => patch({ value: Number(ev.target.value) })} />
+              <span className="field__hint">{e.kind === 'percent' ? '0-100 ปัดเศษสตางค์ลง · 0 = ไม่ลด คิดเฉพาะค่าคอม' : 'ไม่เกินยอดสินค้า'}</span>
+              <input className="input" type="number" min={e.kind === 'percent' ? 0 : 1} max={e.kind === 'percent' ? 100 : undefined} value={e.value} onChange={(ev) => patch({ value: Number(ev.target.value) })} />
             </label>
             <label className="field">ยอดขั้นต่ำ (บาท)
               <span className="field__hint">0 = ไม่มีขั้นต่ำ</span>
@@ -217,8 +226,24 @@ export function DiscountsAdmin({ codes, orders }: { codes: DiscountCode[]; order
                       onClick={() => { navigator.clipboard?.writeText(refLink(c.code)); setCopied(c.code); setTimeout(() => setCopied(''), 2000); }}>
                       {copied === c.code ? 'คัดลอกลิงก์แล้ว ✓' : 'คัดลอกลิงก์แนะนำ'}
                     </button>
+                    {' · '}
+                    <button type="button" className="text-btn text-btn--link small" disabled={pending}
+                      title="หน้าเฉพาะของ partner: รายการสินค้าและหมวดพร้อมลิงก์แนะนำ ให้ก๊อปไปโพสต์ได้เลย ส่งลิงก์หน้านี้ให้ partner คนเดียว"
+                      onClick={() => partnerPage(c.code, false)}>
+                      {copied === `p:${c.code}` ? 'คัดลอกลิงก์หน้า partner แล้ว ✓' : c.partnerKey ? 'คัดลอกลิงก์หน้า partner' : 'สร้างหน้า partner'}
+                    </button>
+                    {c.partnerKey && (
+                      <>
+                        {' · '}<a className="small" href={`/partner/${c.partnerKey}`} target="_blank" rel="noopener">เปิด ↗</a>
+                        {' · '}
+                        <button type="button" className="text-btn text-btn--link small" disabled={pending}
+                          onClick={() => { if (confirm(`สร้างลิงก์หน้า partner ของ ${c.code} ใหม่? ลิงก์เดิมจะเปิดไม่ได้อีก (ลิงก์แนะนำ ?ref= ที่โพสต์ไปแล้วยังใช้ได้)`)) partnerPage(c.code, true); }}>
+                          เปลี่ยนลิงก์
+                        </button>
+                      </>
+                    )}
                   </td>
-                  <td>{discountLabel(c)}</td>
+                  <td>{c.kind === 'percent' && c.value === 0 ? 'ไม่ลด (ค่าคอมอย่างเดียว)' : discountLabel(c)}</td>
                   <td>{c.usedCount}{c.maxUses !== null ? ` / ${c.maxUses}` : ''} ครั้ง</td>
                   <td className="small">
                     {[c.minSubtotal > 0 ? `ขั้นต่ำ ${baht(c.minSubtotal)}` : null, c.expiresAt ? `ถึง ${showDay(c.expiresAt)}` : null].filter(Boolean).join(' · ') || 'ไม่มี'}

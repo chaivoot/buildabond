@@ -3,7 +3,8 @@
 import { youTubeId } from '../../lib/video';
 import { normalizeCode } from '../../lib/discount';
 import { normalizeTiers } from '../../lib/commission';
-import { deleteDiscount, getDiscount, saveDiscount } from '../discounts';
+import { deleteDiscount, getDiscount, saveDiscount, setPartnerKey } from '../discounts';
+import { randomBytes } from 'node:crypto';
 import type { DiscountCode, Promotion } from '../../lib/types';
 import { revalidatePath } from 'next/cache';
 import { after } from 'next/server';
@@ -149,7 +150,7 @@ export async function saveDiscountCode(input: DiscountCode, previousCode: string
   if (!/^[A-Z0-9_-]{3,30}$/.test(code)) return { error: 'โค้ดใช้ได้เฉพาะ A-Z, 0-9, - และ _ ยาว 3-30 ตัว' };
   const kind = input.kind === 'amount' ? 'amount' : 'percent';
   const value = Math.round(Number(input.value) || 0);
-  if (kind === 'percent' && (value < 1 || value > 100)) return { error: 'ส่วนลดเป็นเปอร์เซ็นต์ต้องอยู่ระหว่าง 1-100' };
+  if (kind === 'percent' && (value < 0 || value > 100)) return { error: 'ส่วนลดเป็นเปอร์เซ็นต์ต้องอยู่ระหว่าง 0-100 (0 = ไม่ลด คิดเฉพาะค่าคอม)' };
   if (kind === 'amount' && value < 1) return { error: 'ใส่จำนวนเงินส่วนลด' };
   const maxUses = input.maxUses === null || input.maxUses === undefined || String(input.maxUses) === '' ? null : Math.max(1, Math.floor(Number(input.maxUses)));
   const expiresAt = input.expiresAt ? new Date(input.expiresAt) : null;
@@ -171,6 +172,20 @@ export async function saveDiscountCode(input: DiscountCode, previousCode: string
   );
   revalidatePath('/admin/discounts');
   return {};
+}
+
+/** Creates (or, with `renew`, replaces) the partner's private link page and returns its path. */
+export async function partnerPageAction(code: string, renew = false): Promise<{ path?: string; error?: string }> {
+  await requireAdmin();
+  const c = await getDiscount(code);
+  if (!c) return { error: 'ไม่พบโค้ดนี้' };
+  let key = c.partnerKey ?? '';
+  if (!key || renew) {
+    key = randomBytes(12).toString('hex');
+    await setPartnerKey(c.code, key);
+  }
+  revalidatePath('/admin/discounts');
+  return { path: `/partner/${key}` };
 }
 
 export async function removeDiscountCode(code: string) {

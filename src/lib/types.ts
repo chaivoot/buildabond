@@ -186,6 +186,8 @@ export interface DiscountCode {
   commissionTiers: CommissionTier[];
   /** whole: the tier reached sets the rate for all sales · marginal: each band is paid at its own rate */
   commissionTierMode: 'whole' | 'marginal';
+  /** Secret part of the partner's link page (/partner/<key>); '' = no page yet. */
+  partnerKey?: string;
   createdAt: string;
 }
 

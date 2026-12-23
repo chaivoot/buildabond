@@ -308,6 +308,7 @@ export const th = {
     codeChecking: 'กำลังตรวจ…',
     codeRemove: 'เอาออก',
     codeApplied: (code: string, off: string) => `ใช้โค้ด ${code} ลด ${off} แล้ว`,
+    codeNoDiscount: (code: string) => `บันทึกโค้ดแนะนำ ${code} แล้ว`,
     discountRow: (code: string) => `ส่วนลด (${code})`,
     codeBelowMin: (min: string) => `โค้ดนี้ใช้ได้เมื่อยอดสินค้าถึง ${min}`,
     amountDue: 'ยอดที่ต้องโอน',

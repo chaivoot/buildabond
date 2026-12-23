@@ -5,14 +5,14 @@ import { sql } from './db';
 interface Row {
   code: string; kind: string; value: number; active: boolean; min_subtotal: number; max_uses: number | null; used_count: number;
   expires_at: string | Date | null; note: string; created_at: string | Date; affiliate: string | null; commission_percent: number | null;
-  commission_tiers: CommissionTier[] | null; commission_tier_mode: string | null;
+  commission_tiers: CommissionTier[] | null; commission_tier_mode: string | null; partner_key?: string | null;
 }
 
 const fromRow = (r: Row): DiscountCode => ({
   code: r.code, kind: r.kind as DiscountKind, value: Number(r.value), active: r.active, minSubtotal: Number(r.min_subtotal),
   maxUses: r.max_uses === null ? null : Number(r.max_uses), usedCount: Number(r.used_count),
   expiresAt: r.expires_at ? new Date(r.expires_at).toISOString() : null, note: r.note, affiliate: r.affiliate ?? '', commissionPercent: Number(r.commission_percent ?? 0),
-  commissionTiers: r.commission_tiers ?? [], commissionTierMode: r.commission_tier_mode === 'marginal' ? 'marginal' : 'whole', createdAt: new Date(r.created_at).toISOString(),
+  commissionTiers: r.commission_tiers ?? [], commissionTierMode: r.commission_tier_mode === 'marginal' ? 'marginal' : 'whole', partnerKey: r.partner_key ?? '', createdAt: new Date(r.created_at).toISOString(),
 });
 
 export async function listDiscounts(): Promise<DiscountCode[]> {
@@ -68,4 +68,15 @@ export async function listCodeOrders(): Promise<CodeOrder[]> {
     id: r.id, createdAt: new Date(r.created_at).toISOString(), name: r.name, status: r.status as OrderStatus,
     discountCode: r.discount_code, subtotal: Number(r.subtotal), discount: Number(r.discount), promoDiscount: Number(r.promo_discount ?? 0), total: Number(r.total),
   }));
+}
+
+/** The code whose partner page has this key (keys are long random strings). */
+export async function getDiscountByPartnerKey(key: string): Promise<DiscountCode | null> {
+  if (!/^[a-z0-9]{16,64}$/.test(key)) return null;
+  const rows = await sql<Row>(`SELECT * FROM discount_codes WHERE partner_key = $1`, [key]);
+  return rows[0] ? fromRow(rows[0]) : null;
+}
+
+export async function setPartnerKey(code: string, key: string): Promise<void> {
+  await sql(`UPDATE discount_codes SET partner_key = $2 WHERE code = $1`, [normalizeCode(code), key]);
 }
