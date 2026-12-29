@@ -45,7 +45,9 @@ export function ArticleBody({ source, title }: { source: string; title?: string 
   const rows = source.replace(/\r\n?/g, '\n').split('\n');
   const blocks: ReactNode[] = [];
   let para: string[] = [];
-  let list: { ordered: boolean; items: string[] } | null = null;
+  let list: { ordered: boolean; start: number; items: string[] } | null = null;
+  // Numbered items split by paragraphs keep counting (1. … text … 1. → 1, 2) until the next heading.
+  let nextNumber = 1;
   let quote: string[] = [];
   let k = 0;
 
@@ -53,7 +55,10 @@ export function ArticleBody({ source, title }: { source: string; title?: string 
     if (para.length) blocks.push(<p key={k++}>{lines(para, `p${k}`)}</p>);
     if (list) {
       const items = list.items.map((it, i) => <li key={i}>{inline(it, `l${k}-${i}`)}</li>);
-      blocks.push(list.ordered ? <ol key={k++}>{items}</ol> : <ul key={k++}>{items}</ul>);
+      if (list.ordered) {
+        blocks.push(<ol key={k++} start={list.start === 1 ? undefined : list.start}>{items}</ol>);
+        nextNumber = list.start + list.items.length;
+      } else blocks.push(<ul key={k++}>{items}</ul>);
     }
     if (quote.length) blocks.push(<blockquote key={k++}>{lines(quote, `q${k}`)}</blockquote>);
     para = [];
@@ -70,6 +75,7 @@ export function ArticleBody({ source, title }: { source: string; title?: string 
     const h = /^(#{2,3})\s+(.+)$/.exec(line);
     if (h) {
       flush();
+      nextNumber = 1;
       blocks.push(h[1].length === 2 ? <h2 key={k++}>{inline(h[2], `h${k}`)}</h2> : <h3 key={k++}>{inline(h[2], `h${k}`)}</h3>);
       continue;
     }
@@ -109,7 +115,11 @@ export function ArticleBody({ source, title }: { source: string; title?: string 
     if (li) {
       const ordered = /\d/.test(li[1]);
       if (para.length || quote.length || (list && list.ordered !== ordered)) flush();
-      list ??= { ordered, items: [] };
+      if (!list) {
+        // A list written as "1." continues the count; any other number is kept as written.
+        const written: number = ordered ? parseInt(li[1], 10) : 1;
+        list = { ordered, start: ordered && written === 1 ? nextNumber : written, items: [] };
+      }
       list.items.push(li[2]);
       continue;
     }
