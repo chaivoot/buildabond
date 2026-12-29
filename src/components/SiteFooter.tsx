@@ -7,10 +7,13 @@ import { SOCIAL } from '../data/social';
 import { css } from '../data/style';
 import { useI18n } from '../i18n/LocaleProvider';
 
+/** Credit links look like the text around them. */
+const plainLink = { color: 'inherit', textDecoration: 'none', cursor: 'text' } as const;
+
 export function SiteFooter() {
   const { t } = useI18n();
   const f = t.footer;
-  // The credit links out from the home page only; elsewhere it's plain text.
+  // The credit links out from the home page only ("Website" → fundamental.co.th, หมาสนุก → dogsanook.com); elsewhere it's plain text.
   const path = usePathname() ?? '/';
   const isHome = (path.replace(/^\/(en|th)(?=\/|$)/, '') || '/') === '/';
   return (
@@ -50,9 +53,10 @@ export function SiteFooter() {
         <p style={{ marginTop: 48, fontSize: 13, color: 'var(--on-dark-3)' }}>© 2026 Buildabond Active Play &amp; Fitness{' '}
           {/* Kept on one line so the name never splits mid-word on narrow screens. */}
           <span style={{ whiteSpace: 'nowrap' }}>
-            · {f.credit}{' '}
+            · {isHome ? <a href="https://fundamental.co.th" target="_blank" rel="noopener" style={plainLink}>{f.creditSite}</a> : f.creditSite}
+            {f.creditBy}{' '}
             {isHome ? (
-              <a href="https://dogsanook.com" target="_blank" rel="noopener" style={{ color: 'inherit', textDecoration: 'none', cursor: 'text' }}>
+              <a href="https://dogsanook.com" target="_blank" rel="noopener" style={plainLink}>
                 หมาสนุก
               </a>
             ) : (
